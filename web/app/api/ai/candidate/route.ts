@@ -4,36 +4,53 @@ import { createClient } from '@supabase/supabase-js';
 const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL!;
 const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!;
 
+const GEMINI_MODELS = ['gemini-3.8-flash', 'gemini-3.5-flash-lite'];
+
 async function callRealLLM(systemPrompt: string, userPrompt: string): Promise<string> {
   const apiKey = process.env.GEMINI_API_KEY;
   if (!apiKey) {
     throw new Error('Missing GEMINI_API_KEY in server environment');
   }
 
-  const res = await fetch(
-    `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateContent?key=${apiKey}`,
-    {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        systemInstruction: { parts: [{ text: systemPrompt }] },
-        contents: [{ role: 'user', parts: [{ text: userPrompt }] }],
-        generationConfig: { temperature: 0.4 }
-      })
+  let lastError = 'LLM request failed';
+
+  for (const model of GEMINI_MODELS) {
+    for (let attempt = 0; attempt < 2; attempt++) {
+      const res = await fetch(
+        `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`,
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            systemInstruction: { parts: [{ text: systemPrompt }] },
+            contents: [{ role: 'user', parts: [{ text: userPrompt }] }],
+            generationConfig: { temperature: 0.4 }
+          })
+        }
+      );
+
+      if (res.ok) {
+        const json = await res.json();
+        const text = json?.candidates?.[0]?.content?.parts?.[0]?.text;
+        if (!text) {
+          throw new Error('Empty response from LLM');
+        }
+        return text.trim();
+      }
+
+      const errText = await res.text();
+      lastError = `LLM request failed: ${errText}`;
+
+      // Repete apenas em sobrecarga temporária (503) ou limite de taxa (429)
+      if (res.status === 503 || res.status === 429) {
+        await new Promise((r) => setTimeout(r, 1200 * (attempt + 1)));
+        continue;
+      }
+      break;
     }
-  );
-
-  if (!res.ok) {
-    const errText = await res.text();
-    throw new Error(`LLM request failed: ${errText}`);
   }
 
-  const json = await res.json();
-  const text = json?.candidates?.[0]?.content?.parts?.[0]?.text;
-  if (!text) {
-    throw new Error('Empty response from LLM');
-  }
-  return text.trim();
+  throw new Error(lastError);
 }
 
 export async function POST(req: NextRequest) {
@@ -59,7 +76,6 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: 'Prompt is required' }, { status: 400 });
     }
 
-    // Busca contexto real do candidato no Supabase
     const [profileRes, skillsRes, expRes, eduRes] = await Promise.all([
       supabaseUser.from('individual_profiles').select('*').eq('user_id', user.id).maybeSingle(),
       supabaseUser.from('candidate_skills').select('name,category,level_label').eq('user_id', user.id),
@@ -78,7 +94,6 @@ export async function POST(req: NextRequest) {
 Give practical, accurate career, CV, interview, and skill-development guidance grounded strictly in the candidate's real Supabase profile data below. Do not invent facts not present in the data.
 Candidate Data: ${JSON.stringify(contextPayload)}`;
 
-    // 1. Grava mensagem do utilizador no Supabase
     const { data: savedUserMsg, error: userInsertErr } = await supabaseUser
       .from('candidate_ai_messages')
       .insert({
@@ -94,10 +109,8 @@ Candidate Data: ${JSON.stringify(contextPayload)}`;
       return NextResponse.json({ error: userInsertErr.message }, { status: 500 });
     }
 
-    // 2. Obtém resposta real da IA
     const aiReplyText = await callRealLLM(systemPrompt, prompt.trim());
 
-    // 3. Grava resposta da IA no Supabase
     const { data: savedAiMsg, error: aiInsertErr } = await supabaseUser
       .from('candidate_ai_messages')
       .insert({

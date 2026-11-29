@@ -4,39 +4,55 @@ import { createClient } from '@supabase/supabase-js';
 const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL!;
 const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!;
 
+const GEMINI_MODELS = ['gemini-3.8-flash', 'gemini-3.5-flash-lite'];
+
 async function callRealBusinessLLM(systemPrompt: string, userPrompt: string) {
   const apiKey = process.env.GEMINI_API_KEY;
   if (!apiKey) {
     throw new Error('Missing GEMINI_API_KEY in server environment');
   }
 
-  const res = await fetch(
-    `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateContent?key=${apiKey}`,
-    {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        systemInstruction: { parts: [{ text: systemPrompt }] },
-        contents: [{ role: 'user', parts: [{ text: userPrompt }] }],
-        generationConfig: {
-          temperature: 0.3,
-          responseMimeType: 'application/json'
+  let lastError = 'LLM request failed';
+
+  for (const model of GEMINI_MODELS) {
+    for (let attempt = 0; attempt < 2; attempt++) {
+      const res = await fetch(
+        `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`,
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            systemInstruction: { parts: [{ text: systemPrompt }] },
+            contents: [{ role: 'user', parts: [{ text: userPrompt }] }],
+            generationConfig: {
+              temperature: 0.3,
+              responseMimeType: 'application/json'
+            }
+          })
         }
-      })
+      );
+
+      if (res.ok) {
+        const json = await res.json();
+        const raw = json?.candidates?.[0]?.content?.parts?.[0]?.text;
+        if (!raw) {
+          throw new Error('Empty AI evaluation response');
+        }
+        return JSON.parse(raw);
+      }
+
+      const errText = await res.text();
+      lastError = `LLM request failed: ${errText}`;
+
+      if (res.status === 503 || res.status === 429) {
+        await new Promise((r) => setTimeout(r, 1200 * (attempt + 1)));
+        continue;
+      }
+      break;
     }
-  );
-
-  if (!res.ok) {
-    const errText = await res.text();
-    throw new Error(`LLM request failed: ${errText}`);
   }
 
-  const json = await res.json();
-  const raw = json?.candidates?.[0]?.content?.parts?.[0]?.text;
-  if (!raw) {
-    throw new Error('Empty AI evaluation response');
-  }
-  return JSON.parse(raw);
+  throw new Error(lastError);
 }
 
 export async function POST(req: NextRequest) {
