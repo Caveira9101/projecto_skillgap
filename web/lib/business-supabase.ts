@@ -311,21 +311,50 @@ export function validatePaymentInputs(input: PaymentValidationInput): string | n
   return null;
 }
 
+function drawSkillGapPdfLogo(doc: jsPDF, x: number, y: number) {
+  // Anel externo roxo e anel interno índigo
+  doc.setDrawColor(168, 85, 247);
+  doc.setLineWidth(2.2);
+  doc.circle(x, y, 16, 'S');
+
+  doc.setDrawColor(129, 140, 248);
+  doc.setLineWidth(1.4);
+  doc.circle(x, y, 11.5, 'S');
+
+  doc.setFillColor(139, 92, 246);
+  doc.circle(x, y, 5.5, 'F');
+
+  // Marca de avanço estilizada no centro
+  doc.setDrawColor(255, 255, 255);
+  doc.setLineWidth(1.8);
+  doc.line(x - 4, y + 4, x + 5, y - 5);
+  doc.line(x + 1, y - 5, x + 5, y - 5);
+  doc.line(x + 5, y - 5, x + 5, y - 1);
+}
+
 export function downloadInvoiceAsPdf(invoice: SubscriptionInvoiceRecord) {
   const doc = new jsPDF({ unit: 'pt', format: 'a4' });
   const symbol = invoice.currency === 'USD' ? '$' : '€';
   const isPaid = invoice.payment_status === 'paid';
+  const cleanPaymentDetail = (invoice.payment_detail_masked || '-').replace(
+    /\$\(([^)]+)\)/g,
+    '($1)'
+  );
 
   // Cabeçalho
   doc.setFillColor(26, 13, 51);
   doc.rect(0, 0, 595, 95, 'F');
+
+  // Logotipo vetorial da marca SkillGap
+  drawSkillGapPdfLogo(doc, 60, 48);
+
   doc.setTextColor(255, 255, 255);
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(20);
-  doc.text('SKILLGAP', 44, 44);
+  doc.text('SKILLGAP', 88, 44);
   doc.setFont('helvetica', 'normal');
   doc.setFontSize(10);
-  doc.text('OFFICIAL SUBSCRIPTION INVOICE & PAYMENT RECEIPT', 44, 64);
+  doc.text('OFFICIAL SUBSCRIPTION INVOICE & PAYMENT RECEIPT', 88, 64);
 
   // Badge de Estado
   doc.setFillColor(isPaid ? 16 : 180, isPaid ? 185 : 83, isPaid ? 129 : 9);
@@ -343,11 +372,19 @@ export function downloadInvoiceAsPdf(invoice: SubscriptionInvoiceRecord) {
     ['Issue Date', new Date(invoice.created_at).toLocaleString()],
     ['Account Type', invoice.account_type === 'company' ? 'Company (B2B)' : 'Candidate'],
     ['Subscription Plan', `${invoice.plan_name} (${invoice.plan_code})`],
-    ['Amount', `${symbol}${Number(invoice.amount).toLocaleString('en-US', { minimumFractionDigits: 2 })} ${invoice.currency}`],
+    [
+      'Amount',
+      `${symbol}${Number(invoice.amount).toLocaleString('en-US', {
+        minimumFractionDigits: 2
+      })} ${invoice.currency}`
+    ],
     ['Payment Method', invoice.payment_method.toUpperCase()],
-    ['Payment Status', isPaid ? 'Confirmed' : 'Pending Payment Verification (Inactive until confirmed)'],
+    [
+      'Payment Status',
+      isPaid ? 'Confirmed' : 'Pending Payment Verification (Inactive until confirmed)'
+    ],
     ['Holder / Reference', invoice.holder_or_reference || '-'],
-    ['Payment Detail', invoice.payment_detail_masked || '-'],
+    ['Payment Detail', cleanPaymentDetail],
     ['Proof Attachment', invoice.proof_file_name || '-'],
     ['Gateway Transaction ID', invoice.gateway_reference || 'AWAITING_GATEWAY_CONFIRMATION']
   ];
