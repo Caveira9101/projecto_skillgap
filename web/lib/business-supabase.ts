@@ -221,7 +221,7 @@ export function generateInvoiceNumber(prefix: 'INV-B2B' | 'INV-CND'): string {
 export function isValidLuhnCardNumber(raw: string): boolean {
   const digits = raw.replace(/\D/g, '');
   if (digits.length < 13 || digits.length > 19) return false;
-  if (/^(\d)\1+$/.test(digits)) return false; // bloqueia 0000..., 1111..., etc.
+  if (/^(\d)\1+$/.test(digits)) return false;
 
   let sum = 0;
   let shouldDouble = false;
@@ -301,7 +301,6 @@ export function validatePaymentInputs(input: PaymentValidationInput): string | n
     return null;
   }
 
-  // apple_pay ou google_pay
   const email = (input.walletEmail || '').trim();
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) {
     return pt
@@ -311,28 +310,35 @@ export function validatePaymentInputs(input: PaymentValidationInput): string | n
   return null;
 }
 
-function drawSkillGapPdfLogo(doc: jsPDF, x: number, y: number) {
-  // Anel externo roxo e anel interno índigo
-  doc.setDrawColor(168, 85, 247);
-  doc.setLineWidth(2.2);
-  doc.circle(x, y, 16, 'S');
+async function loadImageAsDataUrl(
+  src: string
+): Promise<{ dataUrl: string; format: 'PNG' | 'JPEG' } | null> {
+  try {
+    const response = await fetch(src, { cache: 'no-store' });
+    if (!response.ok) return null;
 
-  doc.setDrawColor(129, 140, 248);
-  doc.setLineWidth(1.4);
-  doc.circle(x, y, 11.5, 'S');
+    const blob = await response.blob();
+    const format: 'PNG' | 'JPEG' =
+      blob.type.includes('jpeg') || blob.type.includes('jpg') ? 'JPEG' : 'PNG';
 
-  doc.setFillColor(139, 92, 246);
-  doc.circle(x, y, 5.5, 'F');
-
-  // Marca de avanço estilizada no centro
-  doc.setDrawColor(255, 255, 255);
-  doc.setLineWidth(1.8);
-  doc.line(x - 4, y + 4, x + 5, y - 5);
-  doc.line(x + 1, y - 5, x + 5, y - 5);
-  doc.line(x + 5, y - 5, x + 5, y - 1);
+    return await new Promise((resolve) => {
+      const reader = new FileReader();
+      reader.onloadend = () => {
+        if (typeof reader.result === 'string') {
+          resolve({ dataUrl: reader.result, format });
+        } else {
+          resolve(null);
+        }
+      };
+      reader.onerror = () => resolve(null);
+      reader.readAsDataURL(blob);
+    });
+  } catch {
+    return null;
+  }
 }
 
-export function downloadInvoiceAsPdf(invoice: SubscriptionInvoiceRecord) {
+export async function downloadInvoiceAsPdf(invoice: SubscriptionInvoiceRecord) {
   const doc = new jsPDF({ unit: 'pt', format: 'a4' });
   const symbol = invoice.currency === 'USD' ? '$' : '€';
   const isPaid = invoice.payment_status === 'paid';
@@ -345,16 +351,22 @@ export function downloadInvoiceAsPdf(invoice: SubscriptionInvoiceRecord) {
   doc.setFillColor(26, 13, 51);
   doc.rect(0, 0, 595, 95, 'F');
 
-  // Logotipo vetorial da marca SkillGap
-  drawSkillGapPdfLogo(doc, 60, 48);
+  // Logotipo original da SkillGap (web/public/images/logo-icon.png)
+  const logoAsset = await loadImageAsDataUrl('/images/logo-icon.png');
+  let textStartX = 44;
+
+  if (logoAsset) {
+    doc.addImage(logoAsset.dataUrl, logoAsset.format, 44, 29, 38, 38);
+    textStartX = 94;
+  }
 
   doc.setTextColor(255, 255, 255);
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(20);
-  doc.text('SKILLGAP', 88, 44);
+  doc.text('SKILLGAP', textStartX, 44);
   doc.setFont('helvetica', 'normal');
   doc.setFontSize(10);
-  doc.text('OFFICIAL SUBSCRIPTION INVOICE & PAYMENT RECEIPT', 88, 64);
+  doc.text('OFFICIAL SUBSCRIPTION INVOICE & PAYMENT RECEIPT', textStartX, 64);
 
   // Badge de Estado
   doc.setFillColor(isPaid ? 16 : 180, isPaid ? 185 : 83, isPaid ? 129 : 9);
