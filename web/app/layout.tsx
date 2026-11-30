@@ -3,6 +3,11 @@ import './globals.css';
 export const metadata = {
   title: 'SkillGap - AI-Driven Global Talent Ecosystem',
   description: 'Global AI Recruitment Platform',
+  icons: {
+    icon: '/images/logo-icon.png',
+    shortcut: '/images/logo-icon.png',
+    apple: '/images/logo-icon.png',
+  },
 };
 
 export default function RootLayout({
