@@ -15,38 +15,54 @@ async function callRealLLM(systemPrompt: string, userPrompt: string): Promise<st
   let lastError = 'LLM request failed';
 
   for (const model of GEMINI_MODELS) {
-    for (let attempt = 0; attempt < 2; attempt++) {
-      const res = await fetch(
-        `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`,
-        {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            systemInstruction: { parts: [{ text: systemPrompt }] },
-            contents: [{ role: 'user', parts: [{ text: userPrompt }] }],
-            generationConfig: { temperature: 0.4 }
-          })
+    const maxAttempts = model === 'gemini-3.8-flash' ? 2 : 1;
+
+    for (let attempt = 0; attempt < maxAttempts; attempt++) {
+      const controller = new AbortController();
+      const timeout = setTimeout(() => controller.abort(), 12000);
+
+      try {
+        const res = await fetch(
+          `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`,
+          {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            signal: controller.signal,
+            body: JSON.stringify({
+              systemInstruction: { parts: [{ text: systemPrompt }] },
+              contents: [{ role: 'user', parts: [{ text: userPrompt }] }],
+              generationConfig: {
+                temperature: 0.4,
+                maxOutputTokens: 900
+              }
+            })
+          }
+        );
+
+        clearTimeout(timeout);
+
+        if (res.ok) {
+          const json = await res.json();
+          const text = json?.candidates?.[0]?.content?.parts?.[0]?.text;
+          if (!text) {
+            lastError = 'Empty response from LLM';
+            continue;
+          }
+          return text.trim();
         }
-      );
 
-      if (res.ok) {
-        const json = await res.json();
-        const text = json?.candidates?.[0]?.content?.parts?.[0]?.text;
-        if (!text) {
-          throw new Error('Empty response from LLM');
+        const errText = await res.text();
+        lastError = `LLM request failed (${res.status}): ${errText.slice(0, 200)}`;
+
+        if (res.status === 503 || res.status === 429) {
+          await new Promise((r) => setTimeout(r, 400));
+          continue;
         }
-        return text.trim();
+        break;
+      } catch (err: any) {
+        clearTimeout(timeout);
+        lastError = err?.name === 'AbortError' ? 'LLM request timed out' : (err?.message || 'Network error calling LLM');
       }
-
-      const errText = await res.text();
-      lastError = `LLM request failed: ${errText}`;
-
-      // Repete apenas em sobrecarga temporária (503) ou limite de taxa (429)
-      if (res.status === 503 || res.status === 429) {
-        await new Promise((r) => setTimeout(r, 1200 * (attempt + 1)));
-        continue;
-      }
-      break;
     }
   }
 
@@ -71,13 +87,20 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: 'Invalid session' }, { status: 401 });
     }
 
-    const { prompt, lang = 'en' } = await req.json();
+    let body: any;
+    try {
+      body = await req.json();
+    } catch {
+      return NextResponse.json({ error: 'Invalid JSON request body' }, { status: 400 });
+    }
+
+    const { prompt, lang = 'en' } = body || {};
     if (!prompt || typeof prompt !== 'string' || !prompt.trim()) {
       return NextResponse.json({ error: 'Prompt is required' }, { status: 400 });
     }
 
     const [profileRes, skillsRes, expRes, eduRes] = await Promise.all([
-      supabaseUser.from('individual_profiles').select('*').eq('user_id', user.id).maybeSingle(),
+      supabaseUser.from('individual_profiles').select('full_name,headline,location,summary').eq('user_id', user.id).maybeSingle(),
       supabaseUser.from('candidate_skills').select('name,category,level_label').eq('user_id', user.id),
       supabaseUser.from('candidate_experience').select('role_title,organization,period').eq('user_id', user.id),
       supabaseUser.from('candidate_education').select('title,institution,status').eq('user_id', user.id)
@@ -90,8 +113,9 @@ export async function POST(req: NextRequest) {
       education: eduRes.data || []
     };
 
-    const systemPrompt = `You are SkillGap AI Career Assistant. Always reply in language code "${lang}".
-Give practical, accurate career, CV, interview, and skill-development guidance grounded strictly in the candidate's real Supabase profile data below. Do not invent facts not present in the data.
+    const systemPrompt = `You are SkillGap AI Career Assistant.
+Detect the exact language of the user's message and ALWAYS reply in that same language (for example, Portuguese for Portuguese, Arabic for Arabic, French for French). Only fall back to "${lang}" if the language cannot be determined.
+Be concise, structured, and practical. Ground guidance strictly in the candidate's real Supabase profile data below without inventing facts.
 Candidate Data: ${JSON.stringify(contextPayload)}`;
 
     const { data: savedUserMsg, error: userInsertErr } = await supabaseUser
