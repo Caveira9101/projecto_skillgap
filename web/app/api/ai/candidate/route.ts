@@ -5,68 +5,167 @@ const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL!;
 const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!;
 
 const GEMINI_MODELS = ['gemini-3.8-flash', 'gemini-3.5-flash-lite'];
+const GROQ_MODELS = ['openai/gpt-oss-120b', 'openai/gpt-oss-20b'];
 
-async function callRealLLM(systemPrompt: string, userPrompt: string): Promise<string> {
-  const apiKey = process.env.GEMINI_API_KEY;
-  if (!apiKey) {
-    throw new Error('Missing GEMINI_API_KEY in server environment');
+function cleanPlainText(text: string): string {
+  return text
+    .replace(/\*\*([^*]+)\*\*/g, '$1')
+    .replace(/\*([^*\n]+)\*/g, '$1')
+    .replace(/^\s*\*\s+/gm, '- ')
+    .trim();
+}
+
+async function fetchWithTimeout(
+  url: string,
+  init: RequestInit,
+  timeoutMs = 8000
+): Promise<Response> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    return await fetch(url, { ...init, signal: controller.signal });
+  } finally {
+    clearTimeout(timer);
   }
+}
 
-  let lastError = 'LLM request failed';
+async function callGemini(
+  apiKey: string,
+  systemPrompt: string,
+  userPrompt: string
+): Promise<string> {
+  let lastError = 'Gemini request failed';
 
   for (const model of GEMINI_MODELS) {
-    const maxAttempts = model === 'gemini-3.8-flash' ? 2 : 1;
-
-    for (let attempt = 0; attempt < maxAttempts; attempt++) {
-      const controller = new AbortController();
-      const timeout = setTimeout(() => controller.abort(), 12000);
-
-      try {
-        const res = await fetch(
-          `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`,
-          {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            signal: controller.signal,
-            body: JSON.stringify({
-              systemInstruction: { parts: [{ text: systemPrompt }] },
-              contents: [{ role: 'user', parts: [{ text: userPrompt }] }],
-              generationConfig: {
-                temperature: 0.4,
-                maxOutputTokens: 900
-              }
-            })
+    const res = await fetchWithTimeout(
+      `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`,
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          systemInstruction: { parts: [{ text: systemPrompt }] },
+          contents: [{ role: 'user', parts: [{ text: userPrompt }] }],
+          generationConfig: {
+            temperature: 0.4,
+            maxOutputTokens: 900
           }
-        );
+        })
+      },
+      8000
+    );
 
-        clearTimeout(timeout);
-
-        if (res.ok) {
-          const json = await res.json();
-          const text = json?.candidates?.[0]?.content?.parts?.[0]?.text;
-          if (!text) {
-            lastError = 'Empty response from LLM';
-            continue;
-          }
-          return text.trim();
-        }
-
-        const errText = await res.text();
-        lastError = `LLM request failed (${res.status}): ${errText.slice(0, 200)}`;
-
-        if (res.status === 503 || res.status === 429) {
-          await new Promise((r) => setTimeout(r, 400));
-          continue;
-        }
-        break;
-      } catch (err: any) {
-        clearTimeout(timeout);
-        lastError = err?.name === 'AbortError' ? 'LLM request timed out' : (err?.message || 'Network error calling LLM');
+    if (res.ok) {
+      const json = await res.json();
+      const text = json?.candidates?.[0]?.content?.parts?.[0]?.text;
+      if (text) {
+        return text.trim();
       }
+      lastError = 'Empty response from Gemini';
+      continue;
     }
+
+    const errText = await res.text();
+    lastError = `Gemini (${res.status}): ${errText.slice(0, 180)}`;
+
+    if (res.status === 503 || res.status === 429 || res.status === 404) {
+      continue;
+    }
+    throw new Error(lastError);
   }
 
   throw new Error(lastError);
+}
+
+async function callOpenAICompatible(
+  providerName: string,
+  endpoint: string,
+  apiKey: string,
+  models: string[],
+  systemPrompt: string,
+  userPrompt: string
+): Promise<string> {
+  let lastError = `${providerName} request failed`;
+
+  for (const model of models) {
+    const res = await fetchWithTimeout(
+      endpoint,
+      {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${apiKey}`
+        },
+        body: JSON.stringify({
+          model,
+          temperature: 0.4,
+          max_tokens: 900,
+          messages: [
+            { role: 'system', content: systemPrompt },
+            { role: 'user', content: userPrompt }
+          ]
+        })
+      },
+      8000
+    );
+
+    if (res.ok) {
+      const json = await res.json();
+      const text = json?.choices?.[0]?.message?.content;
+      if (typeof text === 'string' && text.trim()) {
+        return text.trim();
+      }
+      lastError = `Empty response from ${providerName}`;
+      continue;
+    }
+
+    const errText = await res.text();
+    lastError = `${providerName} (${res.status}): ${errText.slice(0, 180)}`;
+
+    if (res.status === 503 || res.status === 429 || res.status === 404 || res.status === 400) {
+      continue;
+    }
+    throw new Error(lastError);
+  }
+
+  throw new Error(lastError);
+}
+
+async function callRealLLM(systemPrompt: string, userPrompt: string): Promise<string> {
+  const groqKey = process.env.GROQ_API_KEY;
+  const geminiKey = process.env.GEMINI_API_KEY;
+
+  if (!groqKey && !geminiKey) {
+    throw new Error('No AI API key configured in server environment');
+  }
+
+  const errors: string[] = [];
+
+  if (groqKey) {
+    try {
+      const text = await callOpenAICompatible(
+        'Groq',
+        'https://api.groq.com/openai/v1/chat/completions',
+        groqKey,
+        GROQ_MODELS,
+        systemPrompt,
+        userPrompt
+      );
+      return cleanPlainText(text);
+    } catch (err: any) {
+      errors.push(err?.message || 'Groq error');
+    }
+  }
+
+  if (geminiKey) {
+    try {
+      const text = await callGemini(geminiKey, systemPrompt, userPrompt);
+      return cleanPlainText(text);
+    } catch (err: any) {
+      errors.push(err?.message || 'Gemini error');
+    }
+  }
+
+  throw new Error(`LLM request failed: ${errors.join(' | ')}`);
 }
 
 export async function POST(req: NextRequest) {
@@ -100,10 +199,23 @@ export async function POST(req: NextRequest) {
     }
 
     const [profileRes, skillsRes, expRes, eduRes] = await Promise.all([
-      supabaseUser.from('individual_profiles').select('full_name,headline,location,summary').eq('user_id', user.id).maybeSingle(),
-      supabaseUser.from('candidate_skills').select('name,category,level_label').eq('user_id', user.id),
-      supabaseUser.from('candidate_experience').select('role_title,organization,period').eq('user_id', user.id),
-      supabaseUser.from('candidate_education').select('title,institution,status').eq('user_id', user.id)
+      supabaseUser
+        .from('individual_profiles')
+        .select('full_name,headline,location,summary')
+        .eq('user_id', user.id)
+        .maybeSingle(),
+      supabaseUser
+        .from('candidate_skills')
+        .select('name,category,level_label')
+        .eq('user_id', user.id),
+      supabaseUser
+        .from('candidate_experience')
+        .select('role_title,organization,period')
+        .eq('user_id', user.id),
+      supabaseUser
+        .from('candidate_education')
+        .select('title,institution,status')
+        .eq('user_id', user.id)
     ]);
 
     const contextPayload = {
@@ -115,6 +227,7 @@ export async function POST(req: NextRequest) {
 
     const systemPrompt = `You are SkillGap AI Career Assistant.
 Detect the exact language of the user's message and ALWAYS reply in that same language (for example, Portuguese for Portuguese, Arabic for Arabic, French for French). Only fall back to "${lang}" if the language cannot be determined.
+Write in clean, natural plain text without using asterisks (** or *) for bolding or bullet points. Use numbered lists (1., 2., 3.) or hyphens (-) when needed.
 Be concise, structured, and practical. Ground guidance strictly in the candidate's real Supabase profile data below without inventing facts.
 Candidate Data: ${JSON.stringify(contextPayload)}`;
 
