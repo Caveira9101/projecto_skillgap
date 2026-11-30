@@ -17,6 +17,7 @@ import {
   Download,
   CheckCircle2,
   AlertCircle,
+  Clock,
   X
 } from 'lucide-react';
 import {
@@ -25,6 +26,8 @@ import {
   fetchActiveCompanySubscription,
   formatPlanPrice,
   generateInvoiceNumber,
+  validatePaymentInputs,
+  downloadInvoiceAsPdf,
   type B2BPlanConfig,
   type CurrencyCode,
   type LangCode,
@@ -36,22 +39,8 @@ import { useBusinessDashboardLang } from '../layout';
 const LEVEL_TRANSLATIONS: Record<string, Record<LangCode, string>> = {
   '—': { en: '—', pt: '—', es: '—', fr: '—', de: '—', ar: '—' },
   '-': { en: '-', pt: '-', es: '-', fr: '-', de: '-', ar: '-' },
-  Unlimited: {
-    en: 'Unlimited',
-    pt: 'Ilimitado',
-    es: 'Ilimitado',
-    fr: 'Illimité',
-    de: 'Unbegrenzt',
-    ar: 'غير محدود'
-  },
-  Ilimitado: {
-    en: 'Unlimited',
-    pt: 'Ilimitado',
-    es: 'Ilimitado',
-    fr: 'Illimité',
-    de: 'Unbegrenzt',
-    ar: 'غير محدود'
-  },
+  Unlimited: { en: 'Unlimited', pt: 'Ilimitado', es: 'Ilimitado', fr: 'Illimité', de: 'Unbegrenzt', ar: 'غير محدود' },
+  Ilimitado: { en: 'Unlimited', pt: 'Ilimitado', es: 'Ilimitado', fr: 'Illimité', de: 'Unbegrenzt', ar: 'غير محدود' },
   Básico: { en: 'Basic', pt: 'Básico', es: 'Básico', fr: 'Basique', de: 'Basis', ar: 'أساسي' },
   Básica: { en: 'Basic', pt: 'Básica', es: 'Básica', fr: 'Basique', de: 'Basis', ar: 'أساسي' },
   Básicas: { en: 'Basic', pt: 'Básicas', es: 'Básicas', fr: 'Basiques', de: 'Basis', ar: 'أساسية' },
@@ -71,23 +60,9 @@ const LEVEL_TRANSLATIONS: Record<string, Record<LangCode, string>> = {
   Multinacional: { en: 'Multinational', pt: 'Multinacional', es: 'Multinacional', fr: 'Multinationale', de: 'Multinational', ar: 'متعدد الجنسيات' },
   Incluído: { en: 'Included', pt: 'Incluído', es: 'Incluido', fr: 'Inclus', de: 'Enthalten', ar: 'مشمول' },
   Global: { en: 'Global', pt: 'Global', es: 'Global', fr: 'Global', de: 'Global', ar: 'عالمي' },
-  'Global avançado': {
-    en: 'Advanced Global',
-    pt: 'Global avançado',
-    es: 'Global avanzado',
-    fr: 'Global avancé',
-    de: 'Erweitert Global',
-    ar: 'عالمي متقدم'
-  },
+  'Global avançado': { en: 'Advanced Global', pt: 'Global avançado', es: 'Global avanzado', fr: 'Global avancé', de: 'Erweitert Global', ar: 'عالمي متقدم' },
   API: { en: 'API', pt: 'API', es: 'API', fr: 'API', de: 'API', ar: 'API' },
-  'API personalizada': {
-    en: 'Custom API',
-    pt: 'API personalizada',
-    es: 'API personalizada',
-    fr: 'API personnalisée',
-    de: 'Individuelle API',
-    ar: 'واجهة API مخصصة'
-  },
+  'API personalizada': { en: 'Custom API', pt: 'API personalizada', es: 'API personalizada', fr: 'API personnalisée', de: 'Individuelle API', ar: 'واجهة API مخصصة' },
   Email: { en: 'Email', pt: 'Email', es: 'Email', fr: 'Email', de: 'E-Mail', ar: 'البريد الإلكتروني' },
   Prioritário: { en: 'Priority', pt: 'Prioritário', es: 'Prioritario', fr: 'Prioritaire', de: 'Priorisiert', ar: 'أولوية' },
   Dedicado: { en: 'Dedicated', pt: 'Dedicado', es: 'Dedicado', fr: 'Dédié', de: 'Dediziert', ar: 'مخصص' },
@@ -100,39 +75,6 @@ function translateLevel(value: string, lang: LangCode): string {
   return map ? map[lang] || value : value;
 }
 
-function downloadInvoiceReceipt(invoice: SubscriptionInvoiceRecord) {
-  const statusLabel = invoice.payment_status === 'paid' ? 'PAID / CONFIRMED' : 'PENDING BANK VERIFICATION';
-  const symbol = invoice.currency === 'USD' ? '$' : '€';
-  const content = [
-    '====================================================',
-    'SKILLGAP - PAYMENT RECEIPT & SUBSCRIPTION INVOICE',
-    '====================================================',
-    `Invoice Number : ${invoice.invoice_number}`,
-    `Issue Date     : ${new Date(invoice.created_at).toLocaleString()}`,
-    `Account Type   : Company (B2B)`,
-    `Plan           : ${invoice.plan_name} (${invoice.plan_code})`,
-    `Amount         : ${symbol}${Number(invoice.amount).toLocaleString('en-US')} ${invoice.currency}`,
-    `Payment Method : ${invoice.payment_method}`,
-    `Status         : ${statusLabel}`,
-    `Holder/Ref     : ${invoice.holder_or_reference || '-'}`,
-    `Payment Detail : ${invoice.payment_detail_masked || '-'}`,
-    `Proof File     : ${invoice.proof_file_name || '-'}`,
-    `Gateway Ref    : ${invoice.gateway_reference || 'PENDING_GATEWAY_INTEGRATION'}`,
-    '====================================================',
-    'Thank you for subscribing to SkillGap.'
-  ].join('\n');
-
-  const blob = new Blob([content], { type: 'text/plain;charset=utf-8' });
-  const url = URL.createObjectURL(blob);
-  const link = document.createElement('a');
-  link.href = url;
-  link.download = `${invoice.invoice_number}.txt`;
-  document.body.appendChild(link);
-  link.click();
-  document.body.removeChild(link);
-  URL.revokeObjectURL(url);
-}
-
 export default function BusinessSubscriptionPage() {
   const { lang, refreshSubscription } = useBusinessDashboardLang();
   const [currency, setCurrency] = useState<CurrencyCode>('EUR');
@@ -140,18 +82,18 @@ export default function BusinessSubscriptionPage() {
   const [pendingPlan, setPendingPlan] = useState<B2BPlanConfig | null>(null);
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethodId>('card');
   const [saving, setSaving] = useState(false);
+  const [modalError, setModalError] = useState<string | null>(null);
   const [feedback, setFeedback] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
   const [invoices, setInvoices] = useState<SubscriptionInvoiceRecord[]>([]);
   const [lastInvoice, setLastInvoice] = useState<SubscriptionInvoiceRecord | null>(null);
 
-  // Campos específicos por método
   const [cardHolder, setCardHolder] = useState('');
   const [cardNumber, setCardNumber] = useState('');
   const [cardExpiry, setCardExpiry] = useState('');
   const [cardCvv, setCardCvv] = useState('');
   const [transferRef, setTransferRef] = useState('');
-  const [proofFileName, setProofFileName] = useState('');
-  const [walletEmailOrDevice, setWalletEmailOrDevice] = useState('');
+  const [proofFile, setProofFile] = useState<File | null>(null);
+  const [walletEmail, setWalletEmail] = useState('');
 
   const isPt = lang === 'pt';
 
@@ -193,131 +135,115 @@ export default function BusinessSubscriptionPage() {
     setCardExpiry('');
     setCardCvv('');
     setTransferRef('');
-    setProofFileName('');
-    setWalletEmailOrDevice('');
-  };
-
-  // Ponto isolado preparado para ligar o gateway de pagamento no final do dia
-  const executeGatewayOrRecordPayment = async (plan: B2BPlanConfig, method: PaymentMethodId) => {
-    const cleanCardDigits = cardNumber.replace(/\D/g, '');
-    const maskedDetail =
-      method === 'card'
-        ? `Card •••• ${cleanCardDigits.slice(-4) || '0000'} (${cardExpiry || 'MM/YY'})`
-        : method === 'bank_transfer'
-        ? `Bank Ref: ${transferRef || 'Pending Ref'}`
-        : method === 'apple_pay'
-        ? `Apple Pay (${walletEmailOrDevice || 'Apple Wallet'})`
-        : `Google Pay (${walletEmailOrDevice || 'Google Wallet'})`;
-
-    const holderOrRef =
-      method === 'card'
-        ? cardHolder.trim() || 'Company Cardholder'
-        : method === 'bank_transfer'
-        ? transferRef.trim() || 'Bank Transfer Order'
-        : walletEmailOrDevice.trim() || 'Wallet Confirmed';
-
-    const paymentStatus: 'paid' | 'pending_verification' =
-      method === 'bank_transfer' ? 'pending_verification' : 'paid';
-
-    const subscriptionStatus = method === 'bank_transfer' ? 'pending' : 'active';
-    const invoiceNumber = generateInvoiceNumber('INV-B2B');
-
-    let userId: string | null = null;
-    if (supabase) {
-      const { data: authData } = await supabase.auth.getUser();
-      userId = authData?.user?.id || null;
-
-      await supabase.from('company_subscriptions').upsert({
-        ...(userId ? { user_id: userId } : {}),
-        plan_id: plan.id,
-        currency,
-        payment_method: method,
-        status: subscriptionStatus,
-        updated_at: new Date().toISOString()
-      });
-
-      if (userId) {
-        const { data: insertedInvoice } = await supabase
-          .from('subscription_invoices')
-          .insert({
-            user_id: userId,
-            account_type: 'company',
-            invoice_number: invoiceNumber,
-            plan_code: plan.id,
-            plan_name: plan.name,
-            amount: plan.price,
-            currency,
-            payment_method: method,
-            payment_status: paymentStatus,
-            holder_or_reference: holderOrRef,
-            payment_detail_masked: maskedDetail,
-            proof_file_name: method === 'bank_transfer' ? proofFileName || null : null,
-            gateway_reference: null
-          })
-          .select()
-          .single();
-
-        if (insertedInvoice) {
-          const rec = insertedInvoice as SubscriptionInvoiceRecord;
-          setLastInvoice(rec);
-          setInvoices((prev) => [rec, ...prev]);
-          return rec;
-        }
-      }
-    }
-
-    const fallbackInvoice: SubscriptionInvoiceRecord = {
-      id: String(Date.now()),
-      user_id: userId || 'local-user',
-      account_type: 'company',
-      invoice_number: invoiceNumber,
-      plan_code: plan.id,
-      plan_name: plan.name,
-      amount: plan.price,
-      currency,
-      payment_method: method,
-      payment_status: paymentStatus,
-      holder_or_reference: holderOrRef,
-      payment_detail_masked: maskedDetail,
-      proof_file_name: method === 'bank_transfer' ? proofFileName || null : null,
-      gateway_reference: null,
-      created_at: new Date().toISOString()
-    };
-
-    setLastInvoice(fallbackInvoice);
-    setInvoices((prev) => [fallbackInvoice, ...prev]);
-    return fallbackInvoice;
+    setProofFile(null);
+    setWalletEmail('');
+    setModalError(null);
   };
 
   const handleConfirmSubscription = async () => {
     if (!pendingPlan) return;
+    setModalError(null);
+
+    const validationError = validatePaymentInputs({
+      method: paymentMethod,
+      cardHolder,
+      cardNumber,
+      cardExpiry,
+      cardCvv,
+      transferRef,
+      proofFile,
+      walletEmail,
+      isPt
+    });
+
+    if (validationError) {
+      setModalError(validationError);
+      return;
+    }
+
     setSaving(true);
     setFeedback(null);
+
     try {
-      const createdInvoice = await executeGatewayOrRecordPayment(pendingPlan, paymentMethod);
-      if (paymentMethod !== 'bank_transfer') {
-        setActivePlanId(pendingPlan.id);
+      const cleanCardDigits = cardNumber.replace(/\D/g, '');
+      const maskedDetail =
+        paymentMethod === 'card'
+          ? `Card •••• ${cleanCardDigits.slice(-4)} (${cardExpiry.trim()})`
+          : paymentMethod === 'bank_transfer'
+          ? `Bank Ref: ${transferRef.trim()}`
+          : paymentMethod === 'apple_pay'
+          ? `Apple Pay (${walletEmail.trim()})`
+          : `Google Pay (${walletEmail.trim()})`;
+
+      const holderOrRef =
+        paymentMethod === 'card'
+          ? cardHolder.trim()
+          : paymentMethod === 'bank_transfer'
+          ? transferRef.trim()
+          : walletEmail.trim();
+
+      const invoiceNumber = generateInvoiceNumber('INV-B2B');
+
+      if (!supabase) {
+        throw new Error('Supabase client unavailable');
       }
+
+      const { data: authData } = await supabase.auth.getUser();
+      const userId = authData?.user?.id;
+      if (!userId) {
+        throw new Error(isPt ? 'Sessão expirada. Inicie sessão novamente.' : 'Session expired. Please sign in again.');
+      }
+
+      // A assinatura fica 'pending' até confirmação real do pagamento pelo gateway ou validação bancária
+      const { error: subError } = await supabase.from('company_subscriptions').upsert({
+        user_id: userId,
+        plan_id: pendingPlan.id,
+        currency,
+        payment_method: paymentMethod,
+        status: 'pending',
+        updated_at: new Date().toISOString()
+      });
+      if (subError) throw subError;
+
+      const { data: insertedInvoice, error: invError } = await supabase
+        .from('subscription_invoices')
+        .insert({
+          user_id: userId,
+          account_type: 'company',
+          invoice_number: invoiceNumber,
+          plan_code: pendingPlan.id,
+          plan_name: pendingPlan.name,
+          amount: pendingPlan.price,
+          currency,
+          payment_method: paymentMethod,
+          payment_status: 'pending_verification',
+          holder_or_reference: holderOrRef,
+          payment_detail_masked: maskedDetail,
+          proof_file_name: paymentMethod === 'bank_transfer' ? proofFile?.name || null : null,
+          gateway_reference: null
+        })
+        .select()
+        .single();
+
+      if (invError) throw invError;
+
+      const rec = insertedInvoice as SubscriptionInvoiceRecord;
+      setLastInvoice(rec);
+      setInvoices((prev) => [rec, ...prev]);
       await refreshSubscription();
       setPendingPlan(null);
       resetMethodFields();
 
       setFeedback({
         type: 'success',
-        text:
-          paymentMethod === 'bank_transfer'
-            ? isPt
-              ? `Pedido registado com fatura/comprovativo ${createdInvoice.invoice_number} (aguarda validação bancária).`
-              : `Order recorded with invoice/receipt ${createdInvoice.invoice_number} (pending bank verification).`
-            : isPt
-            ? `Subscrição ${pendingPlan.name} confirmada. Fatura ${createdInvoice.invoice_number} pronta para download.`
-            : `${pendingPlan.name} subscription confirmed. Invoice ${createdInvoice.invoice_number} ready for download.`
+        text: isPt
+          ? `Pedido ${rec.invoice_number} registado. A assinatura permanece PENDENTE até confirmação real do pagamento. Já pode baixar a fatura em PDF.`
+          : `Order ${rec.invoice_number} recorded. Subscription remains PENDING until real payment confirmation. PDF invoice is ready.`
       });
-    } catch {
-      setFeedback({
-        type: 'error',
-        text: isPt ? 'Não foi possível concluir o registo.' : 'Could not complete the subscription record.'
-      });
+    } catch (err: any) {
+      setModalError(
+        err?.message || (isPt ? 'Erro ao registar pedido de pagamento.' : 'Failed to record payment order.')
+      );
     } finally {
       setSaving(false);
     }
@@ -363,8 +289,8 @@ export default function BusinessSubscriptionPage() {
           </h1>
           <p className="text-xs sm:text-sm text-gray-400 max-w-2xl mt-2 leading-relaxed">
             {isPt
-              ? 'Cartão de Crédito/Débito, Transferência Bancária, Apple Pay e Google Pay com registo no Supabase e fatura para download.'
-              : 'Credit/Debit Card, Bank Transfer, Apple Pay, and Google Pay with Supabase tracking and downloadable invoice.'}
+              ? 'Validação rigorosa dos dados de pagamento, ativação apenas após confirmação real e fatura em PDF.'
+              : 'Strict payment data validation, activation only after real confirmation, and downloadable PDF invoice.'}
           </p>
         </div>
 
@@ -403,11 +329,11 @@ export default function BusinessSubscriptionPage() {
           {lastInvoice && (
             <button
               type="button"
-              onClick={() => downloadInvoiceReceipt(lastInvoice)}
+              onClick={() => downloadInvoiceAsPdf(lastInvoice)}
               className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-500/20 border border-emerald-400/40 text-emerald-200 font-bold cursor-pointer"
             >
               <Download className="w-3.5 h-3.5" />
-              <span>{isPt ? 'Baixar Fatura' : 'Download Invoice'}</span>
+              <span>{isPt ? 'Baixar Fatura PDF' : 'Download PDF Invoice'}</span>
             </button>
           )}
         </div>
@@ -502,13 +428,13 @@ export default function BusinessSubscriptionPage() {
         })}
       </div>
 
-      {/* Histórico de Faturas / Comprovativos */}
+      {/* Histórico de Faturas PDF */}
       <div className="rounded-2xl bg-[#080410] border border-white/[0.08] p-6 space-y-4">
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             <FileText className="w-4 h-4 text-purple-400" />
             <h2 className="text-base font-bold text-white">
-              {isPt ? 'Faturas e Comprovativos de Pagamento' : 'Invoices & Payment Receipts'}
+              {isPt ? 'Faturas e Comprovativos (PDF)' : 'Invoices & Payment Receipts (PDF)'}
             </h2>
           </div>
           <span className="text-[11px] text-gray-400">{invoices.length}</span>
@@ -537,11 +463,11 @@ export default function BusinessSubscriptionPage() {
                 </div>
                 <button
                   type="button"
-                  onClick={() => downloadInvoiceReceipt(inv)}
+                  onClick={() => downloadInvoiceAsPdf(inv)}
                   className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-purple-600/25 border border-purple-500/40 text-purple-200 font-semibold hover:bg-purple-600/35 cursor-pointer"
                 >
                   <Download className="w-3.5 h-3.5" />
-                  <span>{isPt ? 'Baixar Fatura' : 'Download'}</span>
+                  <span>{isPt ? 'Baixar PDF' : 'Download PDF'}</span>
                 </button>
               </div>
             ))}
@@ -584,7 +510,7 @@ export default function BusinessSubscriptionPage() {
         </div>
       </div>
 
-      {/* Modal de Pagamento com Fluxo Próprio por Método */}
+      {/* Modal de Pagamento */}
       {pendingPlan && (
         <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
           <div className="w-full max-w-xl rounded-2xl bg-[#0c0716] border border-purple-500/35 p-6 space-y-5 max-h-[90vh] overflow-y-auto">
@@ -608,6 +534,13 @@ export default function BusinessSubscriptionPage() {
               </button>
             </div>
 
+            {modalError && (
+              <div className="p-3 rounded-xl bg-red-950/60 border border-red-500/40 text-xs text-red-200 flex items-center gap-2">
+                <AlertCircle className="w-4 h-4 shrink-0 text-red-400" />
+                <span>{modalError}</span>
+              </div>
+            )}
+
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
               {methodOptions.map((m) => {
                 const Icon = m.icon;
@@ -616,7 +549,10 @@ export default function BusinessSubscriptionPage() {
                   <button
                     key={m.id}
                     type="button"
-                    onClick={() => setPaymentMethod(m.id)}
+                    onClick={() => {
+                      setPaymentMethod(m.id);
+                      setModalError(null);
+                    }}
                     className={`flex items-center gap-2.5 p-3 rounded-xl border text-xs font-semibold transition cursor-pointer ${
                       selected
                         ? 'bg-[#1a0d33] border-purple-400 text-white'
@@ -633,25 +569,31 @@ export default function BusinessSubscriptionPage() {
             {paymentMethod === 'card' && (
               <div className="rounded-xl bg-[#080410] border border-purple-500/25 p-4 space-y-3 text-xs">
                 <p className="font-bold text-purple-300">
-                  {isPt ? 'Dados do Cartão de Crédito / Débito' : 'Credit / Debit Card Details'}
+                  {isPt ? 'Dados Obrigatórios do Cartão' : 'Required Card Details'}
                 </p>
                 <input
                   type="text"
+                  required
                   value={cardHolder}
                   onChange={(e) => setCardHolder(e.target.value)}
-                  placeholder={isPt ? 'Nome do proprietário do cartão' : 'Cardholder name'}
+                  placeholder={isPt ? 'Nome completo do titular (ex.: Xavier Danilo)' : 'Full cardholder name'}
                   className="w-full bg-white/5 border border-purple-500/20 rounded-xl px-3.5 py-2.5 text-white"
                 />
                 <input
                   type="text"
+                  required
+                  inputMode="numeric"
+                  maxLength={19}
                   value={cardNumber}
                   onChange={(e) => setCardNumber(e.target.value)}
-                  placeholder={isPt ? 'Número do cartão (16 dígitos)' : 'Card number (16 digits)'}
+                  placeholder={isPt ? 'Número real do cartão (validação Luhn)' : 'Valid card number (Luhn checked)'}
                   className="w-full bg-white/5 border border-purple-500/20 rounded-xl px-3.5 py-2.5 text-white"
                 />
                 <div className="grid grid-cols-2 gap-3">
                   <input
                     type="text"
+                    required
+                    maxLength={5}
                     value={cardExpiry}
                     onChange={(e) => setCardExpiry(e.target.value)}
                     placeholder="MM/AA"
@@ -659,6 +601,9 @@ export default function BusinessSubscriptionPage() {
                   />
                   <input
                     type="password"
+                    required
+                    inputMode="numeric"
+                    maxLength={4}
                     value={cardCvv}
                     onChange={(e) => setCardCvv(e.target.value)}
                     placeholder="CVV"
@@ -681,17 +626,24 @@ export default function BusinessSubscriptionPage() {
                 </p>
                 <input
                   type="text"
+                  required
                   value={transferRef}
                   onChange={(e) => setTransferRef(e.target.value)}
-                  placeholder={isPt ? 'Referência / comprovativo da transferência' : 'Transfer reference / receipt code'}
+                  placeholder={isPt ? 'Referência oficial da transferência (mín. 6 caracteres)' : 'Official transfer reference (min 6 chars)'}
                   className="w-full bg-white/5 border border-purple-500/20 rounded-xl px-3.5 py-2.5 text-white"
                 />
-                <input
-                  type="file"
-                  accept=".pdf,.png,.jpg,.jpeg"
-                  onChange={(e) => setProofFileName(e.target.files?.[0]?.name || '')}
-                  className="w-full text-[11px] text-gray-300"
-                />
+                <div className="space-y-1">
+                  <label className="block text-[11px] text-gray-400">
+                    {isPt ? 'Comprovativo bancário obrigatório (PDF/PNG/JPG):' : 'Mandatory bank receipt (PDF/PNG/JPG):'}
+                  </label>
+                  <input
+                    type="file"
+                    required
+                    accept=".pdf,.png,.jpg,.jpeg"
+                    onChange={(e) => setProofFile(e.target.files?.[0] || null)}
+                    className="w-full text-[11px] text-gray-300"
+                  />
+                </div>
               </div>
             )}
 
@@ -701,30 +653,34 @@ export default function BusinessSubscriptionPage() {
                   {paymentMethod === 'apple_pay' ? 'Apple Pay' : 'Google Pay'}
                 </p>
                 <p className="text-[11px] text-gray-300 leading-relaxed">
-                  {paymentMethod === 'apple_pay'
-                    ? isPt
-                      ? 'Confirmação rápida via Apple Wallet (Face ID / Touch ID / código do dispositivo).'
-                      : 'Fast confirmation via Apple Wallet (Face ID / Touch ID / device passcode).'
-                    : isPt
-                    ? 'Confirmação rápida via Google Wallet e conta Google associada.'
-                    : 'Fast confirmation via Google Wallet and linked Google account.'}
+                  {isPt
+                    ? 'Introduza o e-mail real associado à carteira digital. A ativação ocorre após confirmação do gateway.'
+                    : 'Enter the real email linked to your digital wallet. Activation occurs after gateway confirmation.'}
                 </p>
                 <input
-                  type="text"
-                  value={walletEmailOrDevice}
-                  onChange={(e) => setWalletEmailOrDevice(e.target.value)}
-                  placeholder={
-                    isPt ? 'E-mail ou identificador da carteira' : 'Wallet email or device label'
-                  }
+                  type="email"
+                  required
+                  value={walletEmail}
+                  onChange={(e) => setWalletEmail(e.target.value)}
+                  placeholder="nome@dominio.com"
                   className="w-full bg-white/5 border border-purple-500/20 rounded-xl px-3.5 py-2.5 text-white"
                 />
               </div>
             )}
 
+            <div className="rounded-xl bg-amber-950/30 border border-amber-500/30 p-3 text-[11px] text-amber-200 flex items-center gap-2">
+              <Clock className="w-4 h-4 shrink-0 text-amber-400" />
+              <span>
+                {isPt
+                  ? 'A subscrição fica PENDENTE até confirmação real do pagamento. Fatura disponível em PDF.'
+                  : 'Subscription stays PENDING until real payment confirmation. Invoice downloadable in PDF.'}
+              </span>
+            </div>
+
             <div className="flex items-center justify-between gap-2 pt-2">
               <div className="flex items-center gap-1.5 text-[11px] text-gray-400">
                 <ShieldCheck className="w-4 h-4 text-emerald-400 shrink-0" />
-                <span>{isPt ? 'Inclui fatura para download' : 'Includes downloadable invoice'}</span>
+                <span>PDF Invoice</span>
               </div>
               <div className="flex items-center gap-2.5">
                 <button
@@ -741,7 +697,7 @@ export default function BusinessSubscriptionPage() {
                   className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#6d28d9] hover:bg-[#7c3aed] disabled:opacity-50 text-xs font-bold text-white cursor-pointer"
                 >
                   <Check className="w-3.5 h-3.5" />
-                  <span>{isPt ? 'Confirmar Subscrição' : 'Confirm Subscription'}</span>
+                  <span>{isPt ? 'Registar Pedido' : 'Submit Order'}</span>
                 </button>
               </div>
             </div>

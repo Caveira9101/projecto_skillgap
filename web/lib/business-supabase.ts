@@ -1,6 +1,7 @@
 'use client';
 
 import { createClient } from '@supabase/supabase-js';
+import { jsPDF } from 'jspdf';
 
 export type LangCode = 'en' | 'pt' | 'es' | 'fr' | 'de' | 'ar';
 export type CurrencyCode = 'EUR' | 'USD';
@@ -10,7 +11,7 @@ export type PaymentMethodId = 'card' | 'bank_transfer' | 'apple_pay' | 'google_p
 export interface B2BPlanConfig {
   id: 'starter' | 'growth' | 'volume' | 'business' | 'enterprise' | 'enterprise-plus';
   name: string;
-  price: number; // Mesmo preço independentemente da moeda (sem câmbio)
+  price: number;
   companySize: string;
   recruitersLimit: number;
   activeJobsLimit: ActiveJobsLimit;
@@ -216,6 +217,176 @@ export function generateInvoiceNumber(prefix: 'INV-B2B' | 'INV-CND'): string {
   return `${prefix}-${y}${m}${d}-${rand}`;
 }
 
+// Algoritmo de Luhn para impedir números de cartão fictícios
+export function isValidLuhnCardNumber(raw: string): boolean {
+  const digits = raw.replace(/\D/g, '');
+  if (digits.length < 13 || digits.length > 19) return false;
+  if (/^(\d)\1+$/.test(digits)) return false; // bloqueia 0000..., 1111..., etc.
+
+  let sum = 0;
+  let shouldDouble = false;
+  for (let i = digits.length - 1; i >= 0; i--) {
+    let digit = parseInt(digits.charAt(i), 10);
+    if (shouldDouble) {
+      digit *= 2;
+      if (digit > 9) digit -= 9;
+    }
+    sum += digit;
+    shouldDouble = !shouldDouble;
+  }
+  return sum % 10 === 0;
+}
+
+export function isValidCardExpiry(expiry: string): boolean {
+  const match = expiry.trim().match(/^(0[1-9]|1[0-2])\/(\d{2})$/);
+  if (!match) return false;
+  const month = parseInt(match[1], 10);
+  const year = 2000 + parseInt(match[2], 10);
+  const now = new Date();
+  const currentYear = now.getFullYear();
+  const currentMonth = now.getMonth() + 1;
+  return year > currentYear || (year === currentYear && month >= currentMonth);
+}
+
+export interface PaymentValidationInput {
+  method: PaymentMethodId;
+  cardHolder?: string;
+  cardNumber?: string;
+  cardExpiry?: string;
+  cardCvv?: string;
+  transferRef?: string;
+  proofFile?: File | null;
+  walletEmail?: string;
+  isPt?: boolean;
+}
+
+export function validatePaymentInputs(input: PaymentValidationInput): string | null {
+  const pt = Boolean(input.isPt);
+
+  if (input.method === 'card') {
+    const holder = (input.cardHolder || '').trim();
+    if (holder.length < 4 || !holder.includes(' ') || /\d/.test(holder)) {
+      return pt
+        ? 'Introduza o nome completo real do titular do cartão (nome e apelido, sem números).'
+        : 'Enter the real full name of the cardholder (first and last name, no digits).';
+    }
+    if (!isValidLuhnCardNumber(input.cardNumber || '')) {
+      return pt
+        ? 'Número de cartão inválido (reprovado na validação bancária Luhn).'
+        : 'Invalid card number (failed Luhn check).';
+    }
+    if (!isValidCardExpiry(input.cardExpiry || '')) {
+      return pt
+        ? 'Data de validade inválida ou cartão expirado (use MM/AA).'
+        : 'Invalid or expired card date (use MM/YY).';
+    }
+    if (!/^\d{3,4}$/.test((input.cardCvv || '').trim())) {
+      return pt ? 'O código CVV deve ter 3 ou 4 dígitos.' : 'CVV must be 3 or 4 digits.';
+    }
+    return null;
+  }
+
+  if (input.method === 'bank_transfer') {
+    const ref = (input.transferRef || '').trim();
+    if (ref.length < 6 || /^(\w)\1+$/.test(ref)) {
+      return pt
+        ? 'Introduza uma referência bancária real válida (mínimo 6 caracteres).'
+        : 'Enter a valid bank transfer reference (at least 6 characters).';
+    }
+    if (!input.proofFile) {
+      return pt
+        ? 'Anexe obrigatoriamente o comprovativo oficial da transferência (PDF, PNG ou JPG).'
+        : 'Please attach the official bank transfer receipt (PDF, PNG, or JPG).';
+    }
+    return null;
+  }
+
+  // apple_pay ou google_pay
+  const email = (input.walletEmail || '').trim();
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) {
+    return pt
+      ? 'Introduza o endereço de e-mail real associado à sua carteira Apple Pay / Google Pay.'
+      : 'Enter the real email address linked to your Apple Pay / Google Pay wallet.';
+  }
+  return null;
+}
+
+export function downloadInvoiceAsPdf(invoice: SubscriptionInvoiceRecord) {
+  const doc = new jsPDF({ unit: 'pt', format: 'a4' });
+  const symbol = invoice.currency === 'USD' ? '$' : '€';
+  const isPaid = invoice.payment_status === 'paid';
+
+  // Cabeçalho
+  doc.setFillColor(26, 13, 51);
+  doc.rect(0, 0, 595, 95, 'F');
+  doc.setTextColor(255, 255, 255);
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(20);
+  doc.text('SKILLGAP', 44, 44);
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(10);
+  doc.text('OFFICIAL SUBSCRIPTION INVOICE & PAYMENT RECEIPT', 44, 64);
+
+  // Badge de Estado
+  doc.setFillColor(isPaid ? 16 : 180, isPaid ? 185 : 83, isPaid ? 129 : 9);
+  doc.roundedRect(390, 32, 160, 26, 6, 6, 'F');
+  doc.setTextColor(255, 255, 255);
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(9);
+  doc.text(isPaid ? 'PAID / CONFIRMED' : 'PENDING VERIFICATION', 470, 48, { align: 'center' });
+
+  // Metadados da fatura
+  doc.setTextColor(30, 30, 40);
+  let y = 135;
+  const rows: [string, string][] = [
+    ['Invoice Number', invoice.invoice_number],
+    ['Issue Date', new Date(invoice.created_at).toLocaleString()],
+    ['Account Type', invoice.account_type === 'company' ? 'Company (B2B)' : 'Candidate'],
+    ['Subscription Plan', `${invoice.plan_name} (${invoice.plan_code})`],
+    ['Amount', `${symbol}${Number(invoice.amount).toLocaleString('en-US', { minimumFractionDigits: 2 })} ${invoice.currency}`],
+    ['Payment Method', invoice.payment_method.toUpperCase()],
+    ['Payment Status', isPaid ? 'Confirmed' : 'Pending Payment Verification (Inactive until confirmed)'],
+    ['Holder / Reference', invoice.holder_or_reference || '-'],
+    ['Payment Detail', invoice.payment_detail_masked || '-'],
+    ['Proof Attachment', invoice.proof_file_name || '-'],
+    ['Gateway Transaction ID', invoice.gateway_reference || 'AWAITING_GATEWAY_CONFIRMATION']
+  ];
+
+  rows.forEach(([label, val]) => {
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(10);
+    doc.setTextColor(90, 90, 110);
+    doc.text(label, 44, y);
+
+    doc.setFont('helvetica', 'normal');
+    doc.setTextColor(20, 20, 30);
+    doc.text(String(val), 220, y);
+
+    doc.setDrawColor(235, 235, 242);
+    doc.line(44, y + 8, 551, y + 8);
+    y += 28;
+  });
+
+  // Nota de segurança e autenticidade
+  y += 14;
+  doc.setFillColor(245, 243, 255);
+  doc.roundedRect(44, y, 507, 64, 6, 6, 'F');
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(9);
+  doc.setTextColor(91, 33, 182);
+  doc.text('SUBSCRIPTION ACTIVATION & VERIFICATION POLICY', 58, y + 20);
+  doc.setFont('helvetica', 'normal');
+  doc.setTextColor(60, 60, 75);
+  doc.text(
+    'Paid plans remain in PENDING state until real payment confirmation is received from the bank or payment gateway.',
+    58,
+    y + 38,
+    { maxWidth: 480 }
+  );
+
+  doc.save(`${invoice.invoice_number}.pdf`);
+}
+
 export async function fetchActiveCompanySubscription(companyId?: string): Promise<{
   plan: B2BPlanConfig;
   currency: CurrencyCode;
@@ -228,6 +399,7 @@ export async function fetchActiveCompanySubscription(companyId?: string): Promis
   const query = supabase
     .from('company_subscriptions')
     .select('plan_id, currency, status')
+    .eq('status', 'active')
     .order('updated_at', { ascending: false })
     .limit(1);
 
