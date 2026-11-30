@@ -1,7 +1,16 @@
 'use client';
 
 import React, { useEffect, useMemo, useState } from 'react';
-import { Sparkles, Briefcase, CheckCircle2, AlertTriangle, AlertCircle } from 'lucide-react';
+import {
+  Sparkles,
+  Briefcase,
+  CheckCircle2,
+  AlertTriangle,
+  AlertCircle,
+  MessageSquare,
+  Send,
+  User
+} from 'lucide-react';
 import { supabase, type LangCode } from '@/lib/business-supabase';
 import { useBusinessDashboardLang } from '../layout';
 
@@ -26,6 +35,12 @@ interface EvaluatedCandidateRow extends AiCandidateItem {
   recommendation?: string;
 }
 
+interface BusinessChatMessage {
+  id: string;
+  sender: 'ai' | 'user';
+  text: string;
+}
+
 const AI_PAGE_COPY: Record<
   LangCode,
   {
@@ -43,6 +58,16 @@ const AI_PAGE_COPY: Record<
     gapLabel: string;
     matchScoreLabel: string;
     aiError: string;
+    chatTitle: string;
+    chatSubtitle: string;
+    chatWelcome: string;
+    chatPlaceholder: string;
+    chatSendBtn: string;
+    chatSendingBtn: string;
+    chatQuick1: string;
+    chatQuick2: string;
+    chatQuick3: string;
+    chatError: string;
   }
 > = {
   en: {
@@ -59,7 +84,17 @@ const AI_PAGE_COPY: Record<
     matchedLabel: 'Matched Skills',
     gapLabel: 'Skill Gaps',
     matchScoreLabel: 'Match',
-    aiError: 'Could not run AI evaluation. Check API key and Supabase table.'
+    aiError: 'Could not run AI evaluation. Check API key and Supabase table.',
+    chatTitle: 'Chat with SkillGap AI',
+    chatSubtitle: 'Ask questions about candidates, interview questions, or job requirements stored in Supabase.',
+    chatWelcome: 'Hello! I am your SkillGap AI hiring assistant. Ask me how to compare candidates or structure interviews for your open roles.',
+    chatPlaceholder: 'Ask SkillGap AI about hiring or candidates...',
+    chatSendBtn: 'Send',
+    chatSendingBtn: 'Thinking...',
+    chatQuick1: 'Compare the top candidates for this role',
+    chatQuick2: 'Suggest interview questions for skill gaps',
+    chatQuick3: 'How can I improve this job description?',
+    chatError: 'Could not get an AI chat response right now. Check API key and Supabase table.'
   },
   pt: {
     pill: 'ASSISTENTE SKILLGAP AI',
@@ -75,7 +110,17 @@ const AI_PAGE_COPY: Record<
     matchedLabel: 'Competências Correspondentes',
     gapLabel: 'Lacunas (Skill Gaps)',
     matchScoreLabel: 'Compatibilidade',
-    aiError: 'Não foi possível executar a avaliação IA. Verifica a chave da API e a tabela no Supabase.'
+    aiError: 'Não foi possível executar a avaliação IA. Verifica a chave da API e a tabela no Supabase.',
+    chatTitle: 'Conversar com SkillGap AI',
+    chatSubtitle: 'Faz perguntas sobre candidatos, guiões de entrevista ou requisitos de vagas guardados no Supabase.',
+    chatWelcome: 'Olá! Sou o teu assistente de recrutamento SkillGap AI. Pergunta-me como comparar candidatos ou preparar entrevistas para as tuas vagas.',
+    chatPlaceholder: 'Pergunta ao SkillGap AI sobre recrutamento ou candidatos...',
+    chatSendBtn: 'Enviar',
+    chatSendingBtn: 'A analisar...',
+    chatQuick1: 'Compara os principais candidatos para esta vaga',
+    chatQuick2: 'Sugere perguntas de entrevista para as lacunas',
+    chatQuick3: 'Como posso melhorar a descrição desta vaga?',
+    chatError: 'Não foi possível obter resposta do chat IA agora. Verifica a chave da API e a tabela no Supabase.'
   },
   es: {
     pill: 'ASISTENTE SKILLGAP AI',
@@ -91,7 +136,17 @@ const AI_PAGE_COPY: Record<
     matchedLabel: 'Habilidades Coincidentes',
     gapLabel: 'Brechas (Skill Gaps)',
     matchScoreLabel: 'Compatibilidad',
-    aiError: 'No se pudo ejecutar la evaluación IA. Revisa la clave de API y la tabla en Supabase.'
+    aiError: 'No se pudo ejecutar la evaluación IA. Revisa la clave de API y la tabla en Supabase.',
+    chatTitle: 'Chatear con SkillGap AI',
+    chatSubtitle: 'Haz preguntas sobre candidatos, entrevistas o requisitos del puesto guardados en Supabase.',
+    chatWelcome: '¡Hola! Soy tu asistente de selección SkillGap AI. Pregúntame cómo comparar candidatos o preparar entrevistas.',
+    chatPlaceholder: 'Pregunta a SkillGap AI sobre selección o candidatos...',
+    chatSendBtn: 'Enviar',
+    chatSendingBtn: 'Pensando...',
+    chatQuick1: 'Compara los mejores candidatos para este puesto',
+    chatQuick2: 'Sugiere preguntas de entrevista para las brechas',
+    chatQuick3: '¿Cómo mejorar la descripción de este puesto?',
+    chatError: 'No se pudo obtener respuesta del chat IA. Revisa la clave de API y la tabla en Supabase.'
   },
   fr: {
     pill: 'ASSISTANT SKILLGAP AI',
@@ -107,7 +162,17 @@ const AI_PAGE_COPY: Record<
     matchedLabel: 'Compétences Validées',
     gapLabel: 'Écarts (Skill Gaps)',
     matchScoreLabel: 'Adéquation',
-    aiError: 'Impossible de lancer l’évaluation IA. Vérifiez la clé API et la table Supabase.'
+    aiError: 'Impossible de lancer l’évaluation IA. Vérifiez la clé API et la table Supabase.',
+    chatTitle: 'Discuter avec SkillGap AI',
+    chatSubtitle: 'Posez des questions sur les candidats, les entretiens ou les postes enregistrés dans Supabase.',
+    chatWelcome: 'Bonjour ! Je suis votre assistant recrutement SkillGap AI. Demandez-moi comment comparer les candidats ou préparer vos entretiens.',
+    chatPlaceholder: 'Posez une question à SkillGap AI sur le recrutement...',
+    chatSendBtn: 'Envoyer',
+    chatSendingBtn: 'Réflexion...',
+    chatQuick1: 'Comparez les meilleurs candidats pour ce poste',
+    chatQuick2: 'Proposez des questions d’entretien sur les écarts',
+    chatQuick3: 'Comment améliorer la fiche de ce poste ?',
+    chatError: 'Impossible d’obtenir une réponse du chat IA. Vérifiez la clé API et la table Supabase.'
   },
   de: {
     pill: 'SKILLGAP AI-ASSISTENT',
@@ -123,7 +188,17 @@ const AI_PAGE_COPY: Record<
     matchedLabel: 'Passende Skills',
     gapLabel: 'Skill-Gaps',
     matchScoreLabel: 'Passung',
-    aiError: 'KI-Bewertung fehlgeschlagen. Prüfen Sie API-Schlüssel und Supabase-Tabelle.'
+    aiError: 'KI-Bewertung fehlgeschlagen. Prüfen Sie API-Schlüssel und Supabase-Tabelle.',
+    chatTitle: 'Mit SkillGap AI chatten',
+    chatSubtitle: 'Stellen Sie Fragen zu Kandidaten, Interviews oder Stellenprofilen aus Supabase.',
+    chatWelcome: 'Hallo! Ich bin Ihr SkillGap AI-Recruiting-Assistent. Fragen Sie mich nach Kandidatenvergleichen oder Interviewfragen.',
+    chatPlaceholder: 'Fragen Sie SkillGap AI zu Recruiting oder Kandidaten...',
+    chatSendBtn: 'Senden',
+    chatSendingBtn: 'Denke nach...',
+    chatQuick1: 'Vergleiche die besten Kandidaten für diese Stelle',
+    chatQuick2: 'Schlage Interviewfragen zu Skill-Gaps vor',
+    chatQuick3: 'Wie lässt sich diese Stellenbeschreibung verbessern?',
+    chatError: 'Keine KI-Chat-Antwort erhalten. Prüfen Sie API-Schlüssel und Supabase-Tabelle.'
   },
   ar: {
     pill: 'مساعد SKILLGAP AI',
@@ -139,7 +214,17 @@ const AI_PAGE_COPY: Record<
     matchedLabel: 'المهارات المتطابقة',
     gapLabel: 'فجوات المهارات',
     matchScoreLabel: 'التوافق',
-    aiError: 'تعذر تشغيل تقييم الذكاء الاصطناعي. تحقق من مفتاح API وجدول Supabase.'
+    aiError: 'تعذر تشغيل تقييم الذكاء الاصطناعي. تحقق من مفتاح API وجدول Supabase.',
+    chatTitle: 'الدردشة مع SkillGap AI',
+    chatSubtitle: 'اطرح أسئلة حول المرشحين أو أسئلة المقابلات أو الوظائف المحفوظة في Supabase.',
+    chatWelcome: 'مرحباً! أنا مساعد التوظيف بالذكاء الاصطناعي SkillGap AI. اسألني عن مقارنة المرشحين أو إعداد المقابلات.',
+    chatPlaceholder: 'اسأل SkillGap AI عن التوظيف أو المرشحين...',
+    chatSendBtn: 'إرسال',
+    chatSendingBtn: 'جاري التحليل...',
+    chatQuick1: 'قارن بين أفضل المرشحين لهذه الوظيفة',
+    chatQuick2: 'اقترح أسئلة مقابلة لفجوات المهارات',
+    chatQuick3: 'كيف يمكن تحسين وصف هذه الوظيفة؟',
+    chatError: 'تعذر الحصول على رد من الدردشة. تحقق من مفتاح API وجدول Supabase.'
   }
 };
 
@@ -155,6 +240,11 @@ export default function BusinessSkillGapAiPage() {
   const [aiRows, setAiRows] = useState<EvaluatedCandidateRow[] | null>(null);
   const [runningAi, setRunningAi] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+
+  const [chatInput, setChatInput] = useState('');
+  const [chatMessages, setChatMessages] = useState<BusinessChatMessage[]>([]);
+  const [sendingChat, setSendingChat] = useState(false);
+  const [chatErrorMsg, setChatErrorMsg] = useState<string | null>(null);
 
   useEffect(() => {
     async function loadAiData() {
@@ -250,6 +340,59 @@ export default function BusinessSkillGapAiPage() {
     };
   }, [selectedJobId, cappedCandidates]);
 
+  useEffect(() => {
+    let active = true;
+
+    async function loadBusinessChatHistory() {
+      const welcome: BusinessChatMessage = {
+        id: 'business-welcome',
+        sender: 'ai',
+        text: copy.chatWelcome,
+      };
+
+      if (!supabase) {
+        if (active) setChatMessages([welcome]);
+        return;
+      }
+
+      try {
+        const { data: authData } = await supabase.auth.getUser();
+        const uid = authData?.user?.id;
+        if (!uid || !active) {
+          setChatMessages([welcome]);
+          return;
+        }
+
+        const { data, error } = await supabase
+          .from('business_ai_messages')
+          .select('id, sender, content')
+          .eq('company_user_id', uid)
+          .order('created_at', { ascending: true });
+
+        if (!active) return;
+
+        if (!error && Array.isArray(data) && data.length > 0) {
+          setChatMessages(
+            data.map((row: any) => ({
+              id: String(row.id),
+              sender: row.sender === 'user' ? 'user' : 'ai',
+              text: row.content || '',
+            }))
+          );
+        } else {
+          setChatMessages([welcome]);
+        }
+      } catch {
+        if (active) setChatMessages([welcome]);
+      }
+    }
+
+    loadBusinessChatHistory();
+    return () => {
+      active = false;
+    };
+  }, [lang, copy.chatWelcome]);
+
   const handleRunAiEvaluation = async () => {
     if (!supabase || !selectedJob || cappedCandidates.length === 0 || runningAi) return;
 
@@ -303,6 +446,66 @@ export default function BusinessSkillGapAiPage() {
       setErrorMsg(err?.message || copy.aiError);
     } finally {
       setRunningAi(false);
+    }
+  };
+
+  const handleSendBusinessChat = async (textToSend?: string) => {
+    if (!supabase || sendingChat) return;
+    const content = (textToSend ?? chatInput).trim();
+    if (!content) return;
+
+    setSendingChat(true);
+    setChatErrorMsg(null);
+
+    try {
+      const { data: sessionData } = await supabase.auth.getSession();
+      const accessToken = sessionData?.session?.access_token;
+
+      const res = await fetch('/api/ai/business-chat', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {}),
+        },
+        body: JSON.stringify({
+          prompt: content,
+          lang,
+          selectedJob,
+          candidates: cappedCandidates,
+        }),
+      });
+
+      const payload = await res.json();
+      if (!res.ok) {
+        throw new Error(payload?.error || copy.chatError);
+      }
+
+      const added: BusinessChatMessage[] = [];
+      if (payload?.userMessage) {
+        added.push({
+          id: String(payload.userMessage.id),
+          sender: 'user',
+          text: payload.userMessage.content,
+        });
+      }
+      if (payload?.aiMessage) {
+        added.push({
+          id: String(payload.aiMessage.id),
+          sender: 'ai',
+          text: payload.aiMessage.content,
+        });
+      }
+
+      setChatMessages((prev) => {
+        const filtered = prev.filter((m) => m.id !== 'business-welcome');
+        return [...filtered, ...added];
+      });
+
+      if (!textToSend) setChatInput('');
+    } catch (err: any) {
+      setChatErrorMsg(err?.message || copy.chatError);
+    } finally {
+      setSendingChat(false);
     }
   };
 
@@ -445,6 +648,93 @@ export default function BusinessSkillGapAiPage() {
           ))}
         </div>
       )}
+
+      <div className="rounded-2xl bg-[#0b0614] border border-purple-500/25 p-6 space-y-4">
+        <div className="flex items-center gap-2.5">
+          <MessageSquare className="w-4 h-4 text-purple-400 shrink-0" />
+          <div>
+            <h2 className="text-base font-bold text-white">{copy.chatTitle}</h2>
+            <p className="text-xs text-gray-400">{copy.chatSubtitle}</p>
+          </div>
+        </div>
+
+        <div className="flex flex-wrap gap-2">
+          {[copy.chatQuick1, copy.chatQuick2, copy.chatQuick3].map((q, idx) => (
+            <button
+              key={idx}
+              type="button"
+              disabled={sendingChat}
+              onClick={() => handleSendBusinessChat(q)}
+              className="px-3.5 py-2 rounded-xl bg-[#130a24] border border-purple-500/25 hover:border-purple-500/50 text-xs text-purple-200 transition cursor-pointer disabled:opacity-50"
+            >
+              {q}
+            </button>
+          ))}
+        </div>
+
+        {chatErrorMsg && (
+          <div className="p-3.5 rounded-xl bg-red-950/40 border border-red-500/30 text-red-300 text-xs flex items-center gap-2">
+            <AlertCircle className="w-4 h-4 shrink-0" />
+            <span>{chatErrorMsg}</span>
+          </div>
+        )}
+
+        <div className="space-y-3 max-h-[380px] overflow-y-auto pe-1">
+          {chatMessages.map((msg) => (
+            <div
+              key={msg.id}
+              className={`flex items-start gap-3 ${
+                msg.sender === 'user' ? 'justify-end' : 'justify-start'
+              }`}
+            >
+              {msg.sender === 'ai' && (
+                <div className="w-8 h-8 rounded-xl bg-gradient-to-br from-fuchsia-600 to-purple-600 flex items-center justify-center text-white shrink-0">
+                  <Sparkles className="w-4 h-4" />
+                </div>
+              )}
+              <div
+                className={`max-w-2xl rounded-2xl px-4 py-3 text-xs leading-relaxed whitespace-pre-line ${
+                  msg.sender === 'user'
+                    ? 'bg-purple-600/30 border border-purple-500/40 text-white'
+                    : 'bg-white/5 border border-purple-500/15 text-gray-200'
+                }`}
+              >
+                {msg.text}
+              </div>
+              {msg.sender === 'user' && (
+                <div className="w-8 h-8 rounded-xl bg-purple-950 border border-purple-500/30 flex items-center justify-center text-purple-300 shrink-0">
+                  <User className="w-4 h-4" />
+                </div>
+              )}
+            </div>
+          ))}
+        </div>
+
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            handleSendBusinessChat();
+          }}
+          className="pt-3 border-t border-purple-900/30 flex items-center gap-3"
+        >
+          <input
+            type="text"
+            disabled={sendingChat}
+            value={chatInput}
+            onChange={(e) => setChatInput(e.target.value)}
+            placeholder={copy.chatPlaceholder}
+            className="flex-1 bg-white/5 border border-purple-500/20 rounded-xl px-4 py-2.5 text-xs text-white placeholder-gray-500 focus:outline-none focus:border-purple-500"
+          />
+          <button
+            type="submit"
+            disabled={sendingChat}
+            className="px-4 py-2.5 rounded-xl bg-gradient-to-r from-purple-600 to-indigo-600 text-white text-xs font-semibold flex items-center gap-2 hover:opacity-95 transition cursor-pointer disabled:opacity-60"
+          >
+            <span>{sendingChat ? copy.chatSendingBtn : copy.chatSendBtn}</span>
+            <Send className="w-3.5 h-3.5" />
+          </button>
+        </form>
+      </div>
     </div>
   );
 }
