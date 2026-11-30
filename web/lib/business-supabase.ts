@@ -5,6 +5,7 @@ import { createClient } from '@supabase/supabase-js';
 export type LangCode = 'en' | 'pt' | 'es' | 'fr' | 'de' | 'ar';
 export type CurrencyCode = 'EUR' | 'USD';
 export type ActiveJobsLimit = number | 'unlimited';
+export type PaymentMethodId = 'card' | 'bank_transfer' | 'apple_pay' | 'google_pay';
 
 export interface B2BPlanConfig {
   id: 'starter' | 'growth' | 'volume' | 'business' | 'enterprise' | 'enterprise-plus';
@@ -29,6 +30,24 @@ export interface B2BPlanConfig {
   support: string;
   sla: string;
   recommended?: boolean;
+}
+
+export interface SubscriptionInvoiceRecord {
+  id: string;
+  user_id: string;
+  account_type: 'candidate' | 'company';
+  invoice_number: string;
+  plan_code: string;
+  plan_name: string;
+  amount: number;
+  currency: CurrencyCode;
+  payment_method: PaymentMethodId;
+  payment_status: 'paid' | 'pending_verification';
+  holder_or_reference?: string | null;
+  payment_detail_masked?: string | null;
+  proof_file_name?: string | null;
+  gateway_reference?: string | null;
+  created_at: string;
 }
 
 export const B2B_PLANS: B2BPlanConfig[] = [
@@ -186,6 +205,15 @@ export function getPlanById(planId?: string | null): B2BPlanConfig {
 export function formatPlanPrice(price: number, currency: CurrencyCode): string {
   const symbol = currency === 'USD' ? '$' : '€';
   return `${symbol}${price.toLocaleString('en-US')}`;
+}
+
+export function generateInvoiceNumber(prefix: 'INV-B2B' | 'INV-CND'): string {
+  const now = new Date();
+  const y = now.getFullYear();
+  const m = String(now.getMonth() + 1).padStart(2, '0');
+  const d = String(now.getDate()).padStart(2, '0');
+  const rand = Math.floor(1000 + Math.random() * 9000);
+  return `${prefix}-${y}${m}${d}-${rand}`;
 }
 
 export async function fetchActiveCompanySubscription(companyId?: string): Promise<{
