@@ -1,102 +1,150 @@
 'use client';
 
 import React, { useEffect, useState, useRef } from 'react';
-import { Camera, Save, CheckCircle2, AlertCircle, User } from 'lucide-react';
+import { Camera, Save, CheckCircle2, AlertCircle, User, Languages } from 'lucide-react';
 import { useDashboardLang } from '../layout';
 import { supabase } from '@/lib/supabase/client';
 
 const PROFILE_EXTRA_TEXTS: Record<string, any> = {
   en: {
-    subtitle: "Manage your candidate identity, profile photo, and personal information.",
-    editPhoto: "Upload or Change Photo",
-    uploadingPhoto: "Uploading photo...",
-    saveBtn: "Save Changes",
-    savingBtn: "Saving...",
-    savedMsg: "Profile updated successfully.",
-    errorMsg: "Could not save profile changes. Please try again.",
-    availAvailable: "Available",
-    availOpen: "Open to Offers",
-    availUnavailable: "Unavailable",
-    visPublic: "Public",
-    visPrivate: "Private",
-    photoHint: "JPG, PNG or WEBP. Max 5MB."
+    subtitle: 'Manage your candidate identity, profile photo, and personal information.',
+    editPhoto: 'Upload or Change Photo',
+    uploadingPhoto: 'Uploading photo...',
+    saveBtn: 'Save Changes',
+    savingBtn: 'Saving...',
+    savedMsg: 'Profile updated successfully.',
+    errorMsg: 'Could not save profile changes. Please try again.',
+    availAvailable: 'Available',
+    availOpen: 'Open to Offers',
+    availUnavailable: 'Unavailable',
+    visPublic: 'Public',
+    visPrivate: 'Private',
+    photoHint: 'JPG, PNG or WEBP. Max 5MB.',
+    languagesLabel: 'Languages',
+    languagesPlaceholder: 'e.g. Portuguese, English, French'
   },
   pt: {
-    subtitle: "Gere a tua identidade de candidato, foto de perfil e informações pessoais.",
-    editPhoto: "Carregar ou Alterar Foto",
-    uploadingPhoto: "A carregar foto...",
-    saveBtn: "Guardar Alterações",
-    savingBtn: "A guardar...",
-    savedMsg: "Perfil atualizado com sucesso.",
-    errorMsg: "Não foi possível guardar as alterações. Tenta novamente.",
-    availAvailable: "Disponível",
-    availOpen: "Aberto a Propostas",
-    availUnavailable: "Indisponível",
-    visPublic: "Público",
-    visPrivate: "Privado",
-    photoHint: "JPG, PNG ou WEBP. Máx. 5MB."
+    subtitle: 'Gere a tua identidade de candidato, foto de perfil e informações pessoais.',
+    editPhoto: 'Carregar ou Alterar Foto',
+    uploadingPhoto: 'A carregar foto...',
+    saveBtn: 'Guardar Alterações',
+    savingBtn: 'A guardar...',
+    savedMsg: 'Perfil atualizado com sucesso.',
+    errorMsg: 'Não foi possível guardar as alterações. Tenta novamente.',
+    availAvailable: 'Disponível',
+    availOpen: 'Aberto a Propostas',
+    availUnavailable: 'Indisponível',
+    visPublic: 'Público',
+    visPrivate: 'Privado',
+    photoHint: 'JPG, PNG ou WEBP. Máx. 5MB.',
+    languagesLabel: 'Línguas',
+    languagesPlaceholder: 'ex: Português, Inglês, Francês'
   },
   es: {
-    subtitle: "Gestiona tu identidad de candidato, foto de perfil e información personal.",
-    editPhoto: "Subir o Cambiar Foto",
-    uploadingPhoto: "Subiendo foto...",
-    saveBtn: "Guardar Cambios",
-    savingBtn: "Guardando...",
-    savedMsg: "Perfil actualizado correctamente.",
-    errorMsg: "No se pudieron guardar los cambios. Inténtalo de nuevo.",
-    availAvailable: "Disponible",
-    availOpen: "Abierto a Ofertas",
-    availUnavailable: "No disponible",
-    visPublic: "Público",
-    visPrivate: "Privado",
-    photoHint: "JPG, PNG o WEBP. Máx. 5MB."
+    subtitle: 'Gestiona tu identidad de candidato, foto de perfil e información personal.',
+    editPhoto: 'Subir o Cambiar Foto',
+    uploadingPhoto: 'Subiendo foto...',
+    saveBtn: 'Guardar Cambios',
+    savingBtn: 'Guardando...',
+    savedMsg: 'Perfil actualizado correctamente.',
+    errorMsg: 'No se pudieron guardar los cambios. Inténtalo de nuevo.',
+    availAvailable: 'Disponible',
+    availOpen: 'Abierto a Ofertas',
+    availUnavailable: 'No disponible',
+    visPublic: 'Público',
+    visPrivate: 'Privado',
+    photoHint: 'JPG, PNG o WEBP. Máx. 5MB.',
+    languagesLabel: 'Idiomas',
+    languagesPlaceholder: 'ej: Español, Inglés, Francés'
   },
   fr: {
-    subtitle: "Gérez votre identité de candidat, photo de profil et informations personnelles.",
-    editPhoto: "Importer ou Changer la Photo",
-    uploadingPhoto: "Téléversement...",
-    saveBtn: "Enregistrer",
-    savingBtn: "Enregistrement...",
-    savedMsg: "Profil mis à jour avec succès.",
+    subtitle: 'Gérez votre identité de candidat, photo de profil et informations personnelles.',
+    editPhoto: 'Importer ou Changer la Photo',
+    uploadingPhoto: 'Téléversement...',
+    saveBtn: 'Enregistrer',
+    savingBtn: 'Enregistrement...',
+    savedMsg: 'Profil mis à jour avec succès.',
     errorMsg: "Impossible d'enregistrer les modifications. Réessayez.",
-    availAvailable: "Disponible",
+    availAvailable: 'Disponible',
     availOpen: "À l'écoute d'opportunités",
-    availUnavailable: "Indisponible",
-    visPublic: "Public",
-    visPrivate: "Privé",
-    photoHint: "JPG, PNG ou WEBP. Max 5 Mo."
+    availUnavailable: 'Indisponible',
+    visPublic: 'Public',
+    visPrivate: 'Privé',
+    photoHint: 'JPG, PNG ou WEBP. Max 5 Mo.',
+    languagesLabel: 'Langues',
+    languagesPlaceholder: 'ex: Français, Anglais, Portugais'
   },
   de: {
-    subtitle: "Verwalten Sie Ihre Kandidatenidentität, Profilfoto und persönlichen Daten.",
-    editPhoto: "Foto hochladen oder ändern",
-    uploadingPhoto: "Foto wird hochgeladen...",
-    saveBtn: "Änderungen speichern",
-    savingBtn: "Speichern...",
-    savedMsg: "Profil erfolgreich aktualisiert.",
-    errorMsg: "Änderungen konnten nicht gespeichert werden. Bitte erneut versuchen.",
-    availAvailable: "Verfügbar",
-    availOpen: "Offen für Angebote",
-    availUnavailable: "Nicht verfügbar",
-    visPublic: "Öffentlich",
-    visPrivate: "Privat",
-    photoHint: "JPG, PNG oder WEBP. Max. 5 MB."
+    subtitle: 'Verwalten Sie Ihre Kandidatenidentität, Profilfoto und persönlichen Daten.',
+    editPhoto: 'Foto hochladen oder ändern',
+    uploadingPhoto: 'Foto wird hochgeladen...',
+    saveBtn: 'Änderungen speichern',
+    savingBtn: 'Speichern...',
+    savedMsg: 'Profil erfolgreich aktualisiert.',
+    errorMsg: 'Änderungen konnten nicht gespeichert werden. Bitte erneut versuchen.',
+    availAvailable: 'Verfügbar',
+    availOpen: 'Offen für Angebote',
+    availUnavailable: 'Nicht verfügbar',
+    visPublic: 'Öffentlich',
+    visPrivate: 'Privat',
+    photoHint: 'JPG, PNG oder WEBP. Max. 5 MB.',
+    languagesLabel: 'Sprachen',
+    languagesPlaceholder: 'z.B. Deutsch, Englisch, Französisch'
   },
   ar: {
-    subtitle: "أدر هويتك كمرشح وصورتك الشخصية ومعلوماتك الأساسية.",
-    editPhoto: "رفع أو تغيير الصورة",
-    uploadingPhoto: "جاري رفع الصورة...",
-    saveBtn: "حفظ التغييرات",
-    savingBtn: "جاري الحفظ...",
-    savedMsg: "تم تحديث الملف الشخصي بنجاح.",
-    errorMsg: "تعذر حفظ التغييرات. يرجى المحاولة مرة أخرى.",
-    availAvailable: "متاح",
-    availOpen: "منفتح على العروض",
-    availUnavailable: "غير متاح",
-    visPublic: "عام",
-    visPrivate: "خاص",
-    photoHint: "JPG أو PNG أو WEBP. الحد الأقصى 5 ميجابايت."
+    subtitle: 'أدر هويتك كمرشح وصورتك الشخصية ومعلوماتك الأساسية.',
+    editPhoto: 'رفع أو تغيير الصورة',
+    uploadingPhoto: 'جاري رفع الصورة...',
+    saveBtn: 'حفظ التغييرات',
+    savingBtn: 'جاري الحفظ...',
+    savedMsg: 'تم تحديث الملف الشخصي بنجاح.',
+    errorMsg: 'تعذر حفظ التغييرات. يرجى المحاولة مرة أخرى.',
+    availAvailable: 'متاح',
+    availOpen: 'منفتح على العروض',
+    availUnavailable: 'غير متاح',
+    visPublic: 'عام',
+    visPrivate: 'خاص',
+    photoHint: 'JPG أو PNG أو WEBP. الحد الأقصى 5 ميجابايت.',
+    languagesLabel: 'اللغات',
+    languagesPlaceholder: 'مثال: العربية، الإنجليزية، الفرنسية'
   }
 };
+
+function parseLanguagesToText(raw: unknown): string {
+  if (!raw) return '';
+  if (Array.isArray(raw)) {
+    return raw
+      .map((item) => {
+        if (typeof item === 'string') return item.trim();
+        if (item && typeof item === 'object') {
+          const obj = item as Record<string, unknown>;
+          return String(obj.name ?? obj.label ?? obj.title ?? obj.language ?? '').trim();
+        }
+        return '';
+      })
+      .filter(Boolean)
+      .join(', ');
+  }
+  if (typeof raw === 'string') {
+    const trimmed = raw.trim();
+    if (!trimmed) return '';
+    try {
+      const parsed = JSON.parse(trimmed);
+      if (Array.isArray(parsed)) return parseLanguagesToText(parsed);
+    } catch {
+      // mantém texto separado por vírgula
+    }
+    return trimmed;
+  }
+  return '';
+}
+
+function parseLanguagesToArray(text: string): string[] {
+  return text
+    .split(',')
+    .map((item) => item.trim())
+    .filter(Boolean);
+}
 
 export default function CandidateProfile() {
   const { lang, t, candidate, refreshCandidate } = useDashboardLang();
@@ -111,6 +159,7 @@ export default function CandidateProfile() {
   const [phone, setPhone] = useState('');
   const [residence, setResidence] = useState('');
   const [location, setLocation] = useState('');
+  const [languagesText, setLanguagesText] = useState('');
   const [availability, setAvailability] = useState<'available' | 'open' | 'unavailable'>('available');
   const [visibility, setVisibility] = useState<'public' | 'private'>('public');
   const [avatarUrl, setAvatarUrl] = useState<string | null>(null);
@@ -130,11 +179,10 @@ export default function CandidateProfile() {
         setUserId(user.id);
         setEmail(user.email || '');
 
-        const { data } = await supabase
-          .from('individual_profiles')
-          .select('*')
-          .eq('user_id', user.id)
-          .maybeSingle();
+        const [{ data }, { data: candRow }] = await Promise.all([
+          supabase.from('individual_profiles').select('*').eq('user_id', user.id).maybeSingle(),
+          supabase.from('candidates').select('languages').eq('user_id', user.id).maybeSingle()
+        ]);
 
         if (!active) return;
 
@@ -142,6 +190,13 @@ export default function CandidateProfile() {
         setPhone(data?.phone || user.phone || '');
         setResidence(data?.residence || '');
         setLocation(data?.location || '');
+
+        const resolvedLangs =
+          parseLanguagesToText(data?.languages) ||
+          parseLanguagesToText(candRow?.languages) ||
+          parseLanguagesToText(user.user_metadata?.languages);
+        setLanguagesText(resolvedLangs);
+
         if (data?.availability === 'open' || data?.availability === 'unavailable') {
           setAvailability(data.availability);
         } else {
@@ -164,8 +219,10 @@ export default function CandidateProfile() {
     };
   }, []);
 
+  const parsedLanguages = parseLanguagesToArray(languagesText);
+
   const completionPercent = (() => {
-    const checks = [fullName, email, phone, residence || location, avatarUrl];
+    const checks = [fullName, email, phone, residence || location, languagesText, avatarUrl];
     const done = checks.filter((item) => Boolean(item && String(item).trim().length > 0)).length;
     return Math.round((done / checks.length) * 100);
   })();
@@ -201,9 +258,7 @@ export default function CandidateProfile() {
 
       if (uploadError) throw uploadError;
 
-      const { data: publicUrlData } = supabase.storage
-        .from('avatars')
-        .getPublicUrl(filePath);
+      const { data: publicUrlData } = supabase.storage.from('avatars').getPublicUrl(filePath);
 
       const nextUrl = publicUrlData?.publicUrl || null;
       if (!nextUrl) throw new Error('Missing public URL');
@@ -215,7 +270,7 @@ export default function CandidateProfile() {
             user_id: userId,
             full_name: fullName.trim() || null,
             avatar_url: nextUrl,
-            updated_at: new Date().toISOString(),
+            updated_at: new Date().toISOString()
           },
           { onConflict: 'user_id' }
         );
@@ -243,6 +298,8 @@ export default function CandidateProfile() {
 
     setSaving(true);
     try {
+      const langsArray = parseLanguagesToArray(languagesText);
+
       const { error } = await supabase
         .from('individual_profiles')
         .upsert(
@@ -251,16 +308,22 @@ export default function CandidateProfile() {
             full_name: fullName.trim() || null,
             phone: phone.trim() || null,
             residence: residence.trim() || null,
-            location: (location.trim() || residence.trim()) || null,
+            location: location.trim() || residence.trim() || null,
+            languages: langsArray,
             availability,
             visibility,
             avatar_url: avatarUrl,
-            updated_at: new Date().toISOString(),
+            updated_at: new Date().toISOString()
           },
           { onConflict: 'user_id' }
         );
 
       if (error) throw error;
+
+      await supabase
+        .from('candidates')
+        .update({ languages: langsArray })
+        .eq('user_id', userId);
 
       await refreshCandidate();
       setFeedback({ type: 'success', text: extra.savedMsg });
@@ -433,9 +496,45 @@ export default function CandidateProfile() {
             />
           </div>
 
+          <div className="bg-black/40 border border-purple-900/20 px-5 py-3.5 rounded-xl space-y-2.5">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+              <label
+                htmlFor="languages"
+                className="text-xs text-gray-400 font-medium flex items-center gap-1.5"
+              >
+                <Languages className="w-3.5 h-3.5 text-purple-400 shrink-0" />
+                <span>{extra.languagesLabel}</span>
+              </label>
+              <input
+                id="languages"
+                type="text"
+                value={languagesText}
+                onChange={(e) => setLanguagesText(e.target.value)}
+                placeholder={extra.languagesPlaceholder}
+                className="bg-transparent text-sm font-semibold text-white sm:text-end focus:outline-none w-full sm:w-2/3"
+              />
+            </div>
+
+            {parsedLanguages.length > 0 && (
+              <div className="flex flex-wrap gap-1.5 pt-1">
+                {parsedLanguages.map((item) => (
+                  <span
+                    key={item}
+                    className="px-2.5 py-0.5 rounded-md bg-purple-950/70 border border-purple-500/30 text-[11px] font-medium text-purple-200"
+                  >
+                    {item}
+                  </span>
+                ))}
+              </div>
+            )}
+          </div>
+
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-1">
             <div className="bg-black/40 border border-purple-900/20 px-4 py-3 rounded-xl">
-              <label htmlFor="availability" className="block text-xs text-gray-400 font-medium mb-1">
+              <label
+                htmlFor="availability"
+                className="block text-xs text-gray-400 font-medium mb-1"
+              >
                 {profile.availability}
               </label>
               <select
@@ -453,7 +552,10 @@ export default function CandidateProfile() {
             </div>
 
             <div className="bg-black/40 border border-purple-900/20 px-4 py-3 rounded-xl">
-              <label htmlFor="visibility" className="block text-xs text-gray-400 font-medium mb-1">
+              <label
+                htmlFor="visibility"
+                className="block text-xs text-gray-400 font-medium mb-1"
+              >
                 {profile.visibility}
               </label>
               <select
@@ -484,9 +586,7 @@ export default function CandidateProfile() {
           </div>
 
           <div>
-            <p className="text-sm font-bold text-white">
-              {fullName || profile.notProvided}
-            </p>
+            <p className="text-sm font-bold text-white">{fullName || profile.notProvided}</p>
             <p className="text-[11px] text-gray-400 mt-1">{extra.photoHint}</p>
           </div>
 

@@ -43,6 +43,16 @@ interface IndividualProfileRow {
   skills?: unknown;
 }
 
+interface CandidateTableRow {
+  user_id?: string | null;
+  full_name?: string | null;
+  role?: string | null;
+  location?: string | null;
+  languages?: unknown;
+  skills?: unknown;
+  availability?: string | null;
+}
+
 interface CandidateEducationItem {
   id?: string;
   user_id?: string | null;
@@ -148,6 +158,36 @@ function parseJsonArray<T>(raw: unknown): T[] {
   return [];
 }
 
+async function resolveCompanyIdForUser(userId: string): Promise<string | null> {
+  if (!supabase) return null;
+
+  const { data: tmRow } = await supabase
+    .from('team_members')
+    .select('company_id')
+    .eq('user_id', userId)
+    .maybeSingle();
+
+  if (tmRow?.company_id) return String(tmRow.company_id);
+
+  const { data: compByOwner } = await supabase
+    .from('companies')
+    .select('id')
+    .eq('user_id', userId)
+    .maybeSingle();
+
+  if (compByOwner?.id) return String(compByOwner.id);
+
+  const { data: compById } = await supabase
+    .from('companies')
+    .select('id')
+    .eq('id', userId)
+    .maybeSingle();
+
+  if (compById?.id) return String(compById.id);
+
+  return userId;
+}
+
 const CANDIDATES_COPY: Record<
   LangCode,
   {
@@ -244,7 +284,8 @@ const CANDIDATES_COPY: Record<
     sendBtn: 'Enviar Mensagem',
     sendingBtn: 'A enviar...',
     sentSuccess: 'Mensagem enviada ao candidato.',
-    sendError: 'Não foi possível enviar a mensagem. Verifica a tabela/políticas de candidate_messages no Supabase.',
+    sendError:
+      'Não foi possível enviar a mensagem. Verifica a tabela/políticas de candidate_messages no Supabase.',
     defaultRecruiterName: 'Recrutador'
   },
   es: {
@@ -384,6 +425,7 @@ export default function BusinessCandidatesPage() {
 
   const [candidates, setCandidates] = useState<CandidateRecord[]>([]);
   const [shortlistedIds, setShortlistedIds] = useState<string[]>([]);
+  const [companyId, setCompanyId] = useState<string | null>(null);
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedCandidate, setSelectedCandidate] = useState<CandidateRecord | null>(null);
 
@@ -398,9 +440,21 @@ export default function BusinessCandidatesPage() {
     async function loadData() {
       if (!supabase) return;
 
-      const [profRes, shortRes, eduRes, expRes, docRes] = await Promise.all([
+      const { data: authData } = await supabase.auth.getUser();
+      const currentUserId = authData?.user?.id || null;
+      const resolvedCompanyId = currentUserId ? await resolveCompanyIdForUser(currentUserId) : null;
+
+      if (active) setCompanyId(resolvedCompanyId);
+
+      let shortQuery = supabase.from('shortlisted_candidates').select('candidate_id,company_id');
+      if (resolvedCompanyId) {
+        shortQuery = shortQuery.eq('company_id', resolvedCompanyId);
+      }
+
+      const [profRes, candRes, shortRes, eduRes, expRes, docRes] = await Promise.all([
         supabase.from('individual_profiles').select('*'),
-        supabase.from('shortlisted_candidates').select('candidate_id'),
+        supabase.from('candidates').select('*'),
+        shortQuery,
         supabase.from('candidate_education').select('*'),
         supabase.from('candidate_experience').select('*'),
         supabase.from('candidate_documents').select('*')
@@ -409,9 +463,15 @@ export default function BusinessCandidatesPage() {
       if (!active) return;
 
       const rows = (profRes.data as IndividualProfileRow[]) || [];
+      const candRows = (candRes.data as CandidateTableRow[]) || [];
       const eduRows = (eduRes.data as CandidateEducationItem[]) || [];
       const expRows = (expRes.data as CandidateExperienceItem[]) || [];
       const docRows = (docRes.data as CandidateDocumentItem[]) || [];
+
+      const candByUser = new Map<string, CandidateTableRow>();
+      for (const c of candRows) {
+        if (c.user_id) candByUser.set(String(c.user_id), c);
+      }
 
       const eduByUser = new Map<string, CandidateEducationItem[]>();
       for (const item of eduRows) {
@@ -439,6 +499,8 @@ export default function BusinessCandidatesPage() {
 
       const mapped: CandidateRecord[] = rows.map((p) => {
         const uid = p.user_id || p.id;
+        const extraCand = candByUser.get(uid);
+
         const fromEduTable = eduByUser.get(uid) || [];
         const fallbackEdu = parseJsonArray<CandidateEducationItem>(p.education);
         const educationList = fromEduTable.length > 0 ? fromEduTable : fallbackEdu;
@@ -448,8 +510,14 @@ export default function BusinessCandidatesPage() {
         const experienceList = fromExpTable.length > 0 ? fromExpTable : fallbackExp;
 
         const documentsList = docByUser.get(uid) || [];
-        const languages = normalizeStringArray(p.languages);
-        const skills = normalizeStringArray(p.skills);
+
+        const profileLangs = normalizeStringArray(p.languages);
+        const candLangs = normalizeStringArray(extraCand?.languages);
+        const languages = profileLangs.length > 0 ? profileLangs : candLangs;
+
+        const profileSkills = normalizeStringArray(p.skills);
+        const candSkills = normalizeStringArray(extraCand?.skills);
+        const skills = profileSkills.length > 0 ? profileSkills : candSkills;
 
         const firstEdu = educationList[0];
         const educationSummary = firstEdu
@@ -468,13 +536,17 @@ export default function BusinessCandidatesPage() {
         return {
           id: uid,
           user_id: uid,
-          full_name: p.full_name?.trim() || copy.candidateFallback,
-          role: p.headline?.trim() || p.role?.trim() || copy.roleFallback,
-          location: p.location?.trim() || '—',
+          full_name: p.full_name?.trim() || extraCand?.full_name?.trim() || copy.candidateFallback,
+          role:
+            p.headline?.trim() ||
+            p.role?.trim() ||
+            extraCand?.role?.trim() ||
+            copy.roleFallback,
+          location: p.location?.trim() || extraCand?.location?.trim() || '—',
           residence: p.residence?.trim() || '—',
           phone: p.phone?.trim() || '',
           share_contact_permission: Boolean(p.share_contact_permission),
-          availability: p.availability?.trim() || '—',
+          availability: p.availability?.trim() || extraCand?.availability?.trim() || '—',
           avatar_url: p.avatar_url?.trim() || '',
           experience_years: computedYears,
           educationSummary,
@@ -489,7 +561,7 @@ export default function BusinessCandidatesPage() {
 
       setCandidates(mapped);
       setShortlistedIds(
-        ((shortRes.data as { candidate_id: string }[]) || []).map((r) => r.candidate_id)
+        ((shortRes.data as { candidate_id: string }[]) || []).map((r) => String(r.candidate_id))
       );
     }
 
@@ -504,10 +576,22 @@ export default function BusinessCandidatesPage() {
     if (!q) return candidates;
     return candidates.filter((c) => {
       const eduText = c.educationList
-        .flatMap((e) => [e.course_degree, e.title, e.institution, e.certification_area, e.credential_type])
+        .flatMap((e) => [
+          e.course_degree,
+          e.title,
+          e.institution,
+          e.certification_area,
+          e.credential_type
+        ])
         .filter(Boolean);
       const expText = c.experienceList
-        .flatMap((e) => [e.role_title, e.company_name, e.organization, e.description, e.responsibilities])
+        .flatMap((e) => [
+          e.role_title,
+          e.company_name,
+          e.organization,
+          e.description,
+          e.responsibilities
+        ])
         .filter(Boolean);
       return [
         c.full_name,
@@ -534,12 +618,35 @@ export default function BusinessCandidatesPage() {
       exists ? prev.filter((id) => id !== candidateId) : [...prev, candidateId]
     );
 
-    if (supabase) {
-      if (exists) {
-        await supabase.from('shortlisted_candidates').delete().eq('candidate_id', candidateId);
-      } else {
-        await supabase.from('shortlisted_candidates').insert({ candidate_id: candidateId });
+    if (!supabase) return;
+
+    let activeCompanyId = companyId;
+    if (!activeCompanyId) {
+      const { data: authData } = await supabase.auth.getUser();
+      if (authData?.user?.id) {
+        activeCompanyId = await resolveCompanyIdForUser(authData.user.id);
+        setCompanyId(activeCompanyId);
       }
+    }
+
+    if (exists) {
+      let delQuery = supabase
+        .from('shortlisted_candidates')
+        .delete()
+        .eq('candidate_id', candidateId);
+      if (activeCompanyId) {
+        delQuery = delQuery.eq('company_id', activeCompanyId);
+      }
+      await delQuery;
+    } else {
+      const payload: Record<string, string | null> = {
+        candidate_id: candidateId,
+        job_position_id: null
+      };
+      if (activeCompanyId) {
+        payload.company_id = activeCompanyId;
+      }
+      await supabase.from('shortlisted_candidates').insert(payload);
     }
   };
 
@@ -588,7 +695,9 @@ export default function BusinessCandidatesPage() {
     <div dir={isRtl ? 'rtl' : 'ltr'} className="w-full max-w-6xl mx-auto space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
         <div>
-          <h1 className="text-2xl sm:text-4xl font-extrabold tracking-tight text-white">{copy.title}</h1>
+          <h1 className="text-2xl sm:text-4xl font-extrabold tracking-tight text-white">
+            {copy.title}
+          </h1>
           <p className="text-xs sm:text-sm text-gray-400 mt-1.5">{copy.subtitle}</p>
         </div>
 
@@ -843,7 +952,12 @@ export default function BusinessCandidatesPage() {
                   {selectedCandidate.educationList.map((edu, idx) => {
                     const degree = edu.course_degree || edu.title;
                     const periodLoc = edu.period_or_location || edu.period_location;
-                    const extra = [edu.credential_type, edu.certification_area, periodLoc, edu.status]
+                    const extra = [
+                      edu.credential_type,
+                      edu.certification_area,
+                      periodLoc,
+                      edu.status
+                    ]
                       .filter(Boolean)
                       .join(' • ');
                     return (
@@ -929,7 +1043,9 @@ export default function BusinessCandidatesPage() {
               {feedback && (
                 <p
                   className={
-                    feedback.type === 'ok' ? 'text-emerald-400 font-medium' : 'text-red-400 font-medium'
+                    feedback.type === 'ok'
+                      ? 'text-emerald-400 font-medium'
+                      : 'text-red-400 font-medium'
                   }
                 >
                   {feedback.text}

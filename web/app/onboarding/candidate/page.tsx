@@ -118,13 +118,15 @@ function CandidateOnboardingContent() {
             .split(',')
             .map((l) => l.trim())
             .filter(Boolean);
+          const combinedLocation = [city.trim(), country.trim()].filter(Boolean).join(', ');
+          const resolvedName = user.user_metadata?.full_name || email.split('@')[0];
 
           await supabase.from('candidates').upsert(
             {
               user_id: user.id,
-              full_name: user.user_metadata?.full_name || email.split('@')[0],
+              full_name: resolvedName,
               role: primaryDomain.trim(),
-              location: [city.trim(), country.trim()].filter(Boolean).join(', '),
+              location: combinedLocation,
               languages: langsArray,
               skills: skillsArray,
               availability: `${workModel} • ${employmentType}`,
@@ -133,10 +135,25 @@ function CandidateOnboardingContent() {
             { onConflict: 'user_id' }
           );
 
+          await supabase.from('individual_profiles').upsert(
+            {
+              user_id: user.id,
+              full_name: resolvedName,
+              phone: phone.trim() || null,
+              residence: city.trim() || null,
+              location: combinedLocation || null,
+              languages: langsArray,
+              skills: skillsArray,
+              updated_at: new Date().toISOString()
+            },
+            { onConflict: 'user_id' }
+          );
+
           await supabase.auth.updateUser({
             data: {
               onboarding_completed: true,
-              preferred_lang: lang
+              preferred_lang: lang,
+              languages: langsArray
             }
           });
         }
@@ -173,7 +190,8 @@ function CandidateOnboardingContent() {
     }
   };
 
-  const inputClass = "w-full border rounded-lg px-4 py-2.5 text-sm outline-none transition bg-neutral-900 border-neutral-800 text-white focus:border-purple-500";
+  const inputClass =
+    'w-full border rounded-lg px-4 py-2.5 text-sm outline-none transition bg-neutral-900 border-neutral-800 text-white focus:border-purple-500';
 
   return (
     <div className="min-h-screen flex flex-col items-center justify-center p-6 relative overflow-hidden font-sans bg-black text-white">
@@ -513,7 +531,13 @@ function CandidateOnboardingContent() {
 
 export default function CandidateOnboarding() {
   return (
-    <Suspense fallback={<div className="min-h-screen bg-black text-white flex items-center justify-center">Loading...</div>}>
+    <Suspense
+      fallback={
+        <div className="min-h-screen bg-black text-white flex items-center justify-center">
+          Loading...
+        </div>
+      }
+    >
       <CandidateOnboardingContent />
     </Suspense>
   );

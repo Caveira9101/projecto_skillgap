@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
-import { Bookmark, Trash2, User, MessageSquare, Send, X } from 'lucide-react';
+import { Bookmark, Trash2, User, MessageSquare, Send, X, Languages } from 'lucide-react';
 import { supabase, type LangCode } from '@/lib/business-supabase';
 import { useBusinessDashboardLang } from '../layout';
 
@@ -13,19 +13,90 @@ interface IndividualProfileRow {
   role?: string | null;
   location?: string | null;
   experience_years?: number | null;
-  skills?: string[] | null;
+  languages?: unknown;
+  skills?: unknown;
+}
+
+interface CandidateTableRow {
+  user_id?: string | null;
+  full_name?: string | null;
+  role?: string | null;
+  location?: string | null;
+  languages?: unknown;
+  skills?: unknown;
 }
 
 interface ShortlistedRow {
   id: string;
   candidate_id: string;
   candidate_user_id: string;
+  company_id: string | null;
   job_position_id: string | null;
   full_name: string;
   role: string;
   location: string;
   experience_years: number;
+  languages: string[];
   skills: string[];
+}
+
+function normalizeStringArray(raw: unknown): string[] {
+  if (!raw) return [];
+  if (Array.isArray(raw)) {
+    return raw
+      .map((item) => {
+        if (typeof item === 'string') return item.trim();
+        if (item && typeof item === 'object') {
+          const obj = item as Record<string, unknown>;
+          return String(obj.name ?? obj.label ?? obj.title ?? obj.skill ?? obj.language ?? '').trim();
+        }
+        return '';
+      })
+      .filter(Boolean);
+  }
+  if (typeof raw === 'string') {
+    const trimmed = raw.trim();
+    if (!trimmed) return [];
+    try {
+      return normalizeStringArray(JSON.parse(trimmed));
+    } catch {
+      return trimmed
+        .split(',')
+        .map((s) => s.trim())
+        .filter(Boolean);
+    }
+  }
+  return [];
+}
+
+async function resolveCompanyIdForUser(userId: string): Promise<string | null> {
+  if (!supabase) return null;
+
+  const { data: tmRow } = await supabase
+    .from('team_members')
+    .select('company_id')
+    .eq('user_id', userId)
+    .maybeSingle();
+
+  if (tmRow?.company_id) return String(tmRow.company_id);
+
+  const { data: compByOwner } = await supabase
+    .from('companies')
+    .select('id')
+    .eq('user_id', userId)
+    .maybeSingle();
+
+  if (compByOwner?.id) return String(compByOwner.id);
+
+  const { data: compById } = await supabase
+    .from('companies')
+    .select('id')
+    .eq('id', userId)
+    .maybeSingle();
+
+  if (compById?.id) return String(compById.id);
+
+  return userId;
 }
 
 const SHORTLISTED_COPY: Record<
@@ -37,6 +108,7 @@ const SHORTLISTED_COPY: Record<
     removeBtn: string;
     messageBtn: string;
     years: string;
+    languagesLabel: string;
     candidateFallback: string;
     roleFallback: string;
     modalTitle: string;
@@ -51,11 +123,13 @@ const SHORTLISTED_COPY: Record<
 > = {
   en: {
     title: 'Shortlisted',
-    subtitle: 'Review and manage candidates shortlisted for open positions in your Supabase database.',
+    subtitle:
+      'Review and manage candidates shortlisted for open positions in your Supabase database.',
     emptyState: 'No shortlisted candidates found in Supabase yet.',
     removeBtn: 'Remove',
     messageBtn: 'Message',
     years: 'years',
+    languagesLabel: 'Languages',
     candidateFallback: 'Candidate',
     roleFallback: 'Open to Opportunities',
     modalTitle: 'Send Direct Message',
@@ -69,11 +143,13 @@ const SHORTLISTED_COPY: Record<
   },
   pt: {
     title: 'Pré-Selecionados',
-    subtitle: 'Revê e gere os candidatos pré-selecionados para vagas abertas na base de dados Supabase.',
+    subtitle:
+      'Revê e gere os candidatos pré-selecionados para vagas abertas na base de dados Supabase.',
     emptyState: 'Ainda não existem candidatos pré-selecionados no Supabase.',
     removeBtn: 'Remover',
     messageBtn: 'Mensagem',
     years: 'anos',
+    languagesLabel: 'Línguas',
     candidateFallback: 'Candidato',
     roleFallback: 'Disponível para oportunidades',
     modalTitle: 'Enviar Mensagem Direta',
@@ -82,16 +158,19 @@ const SHORTLISTED_COPY: Record<
     sendBtn: 'Enviar Mensagem',
     sendingBtn: 'A enviar...',
     sentSuccess: 'Mensagem enviada ao candidato.',
-    sendError: 'Não foi possível enviar a mensagem. Verifica as permissões de candidate_messages no Supabase.',
+    sendError:
+      'Não foi possível enviar a mensagem. Verifica as permissões de candidate_messages no Supabase.',
     defaultRecruiterName: 'Recrutador'
   },
   es: {
     title: 'Preseleccionados',
-    subtitle: 'Revisa y gestiona los candidatos preseleccionados para puestos abiertos en Supabase.',
+    subtitle:
+      'Revisa y gestiona los candidatos preseleccionados para puestos abiertos en Supabase.',
     emptyState: 'Aún no hay candidatos preseleccionados en Supabase.',
     removeBtn: 'Eliminar',
     messageBtn: 'Mensaje',
     years: 'años',
+    languagesLabel: 'Idiomas',
     candidateFallback: 'Candidato',
     roleFallback: 'Disponible',
     modalTitle: 'Enviar Mensaje Directo',
@@ -100,16 +179,19 @@ const SHORTLISTED_COPY: Record<
     sendBtn: 'Enviar Mensaje',
     sendingBtn: 'Enviando...',
     sentSuccess: 'Mensaje enviado al candidato.',
-    sendError: 'No se pudo enviar el mensaje. Revisa los permisos de candidate_messages en Supabase.',
+    sendError:
+      'No se pudo enviar el mensaje. Revisa los permisos de candidate_messages en Supabase.',
     defaultRecruiterName: 'Reclutador'
   },
   fr: {
     title: 'Présélectionnés',
-    subtitle: 'Consultez et gérez les candidats présélectionnés pour vos postes ouverts dans Supabase.',
+    subtitle:
+      'Consultez et gérez les candidats présélectionnés pour vos postes ouverts dans Supabase.',
     emptyState: 'Aucun candidat présélectionné dans Supabase pour le moment.',
     removeBtn: 'Retirer',
     messageBtn: 'Message',
     years: 'ans',
+    languagesLabel: 'Langues',
     candidateFallback: 'Candidat',
     roleFallback: 'À l’écoute d’opportunités',
     modalTitle: 'Envoyer un Message Direct',
@@ -118,16 +200,19 @@ const SHORTLISTED_COPY: Record<
     sendBtn: 'Envoyer le Message',
     sendingBtn: 'Envoi...',
     sentSuccess: 'Message envoyé au candidat.',
-    sendError: "Impossible d'envoyer le message. Vérifiez les permissions de candidate_messages dans Supabase.",
+    sendError:
+      "Impossible d'envoyer le message. Vérifiez les permissions de candidate_messages dans Supabase.",
     defaultRecruiterName: 'Recruteur'
   },
   de: {
     title: 'Auswahlliste',
-    subtitle: 'Prüfen und verwalten Sie vorgemerkte Kandidaten für offene Stellen in Supabase.',
+    subtitle:
+      'Prüfen und verwalten Sie vorgemerkte Kandidaten für offene Stellen in Supabase.',
     emptyState: 'Noch keine vorgemerkten Kandidaten in Supabase vorhanden.',
     removeBtn: 'Entfernen',
     messageBtn: 'Nachricht',
     years: 'Jahre',
+    languagesLabel: 'Sprachen',
     candidateFallback: 'Kandidat',
     roleFallback: 'Offen für Stellen',
     modalTitle: 'Direktnachricht Senden',
@@ -136,16 +221,19 @@ const SHORTLISTED_COPY: Record<
     sendBtn: 'Nachricht Senden',
     sendingBtn: 'Wird gesendet...',
     sentSuccess: 'Nachricht an Kandidaten gesendet.',
-    sendError: 'Nachricht konnte nicht gesendet werden. Prüfen Sie die Rechte für candidate_messages in Supabase.',
+    sendError:
+      'Nachricht konnte nicht gesendet werden. Prüfen Sie die Rechte für candidate_messages in Supabase.',
     defaultRecruiterName: 'Recruiter'
   },
   ar: {
     title: 'القائمة المختصرة',
-    subtitle: 'راجع وأدر المرشحين المدرجين في القائمة المختصرة للوظائف المفتوحة في Supabase.',
+    subtitle:
+      'راجع وأدر المرشحين المدرجين في القائمة المختصرة للوظائف المفتوحة في Supabase.',
     emptyState: 'لا يوجد مرشحون في القائمة المختصرة في Supabase حتى الآن.',
     removeBtn: 'إزالة',
     messageBtn: 'رسالة',
     years: 'سنوات',
+    languagesLabel: 'اللغات',
     candidateFallback: 'مرشح',
     roleFallback: 'متاح للفرص',
     modalTitle: 'إرسال رسالة مباشرة',
@@ -154,7 +242,8 @@ const SHORTLISTED_COPY: Record<
     sendBtn: 'إرسال الرسالة',
     sendingBtn: 'جاري الإرسال...',
     sentSuccess: 'تم إرسال الرسالة إلى المرشح.',
-    sendError: 'تعذر إرسال الرسالة. تحقق من صلاحيات جدول candidate_messages في Supabase.',
+    sendError:
+      'تعذر إرسال الرسالة. تحقق من صلاحيات جدول candidate_messages في Supabase.',
     defaultRecruiterName: 'مسؤول التوظيف'
   }
 };
@@ -172,23 +261,59 @@ export default function BusinessShortlistedPage() {
   const [feedback, setFeedback] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
 
   useEffect(() => {
+    let active = true;
+
     async function loadShortlisted() {
       if (!supabase) return;
 
-      const { data: shortRows } = await supabase
-        .from('shortlisted_candidates')
-        .select('id,candidate_id,job_position_id');
+      const { data: authData } = await supabase.auth.getUser();
+      const currentUserId = authData?.user?.id || null;
+      const resolvedCompanyId = currentUserId ? await resolveCompanyIdForUser(currentUserId) : null;
 
-      const list =
-        (shortRows as { id: string; candidate_id: string; job_position_id: string | null }[]) || [];
+      let shortQuery = supabase
+        .from('shortlisted_candidates')
+        .select('id,candidate_id,company_id,job_position_id');
+
+      if (resolvedCompanyId) {
+        shortQuery = shortQuery.eq('company_id', resolvedCompanyId);
+      }
+
+      let { data: shortRows } = await shortQuery;
+
+      let list =
+        (shortRows as {
+          id: string;
+          candidate_id: string;
+          company_id: string | null;
+          job_position_id: string | null;
+        }[]) || [];
+
+      if (list.length === 0 && resolvedCompanyId) {
+        const { data: fallbackRows } = await supabase
+          .from('shortlisted_candidates')
+          .select('id,candidate_id,company_id,job_position_id');
+        list =
+          (fallbackRows as {
+            id: string;
+            candidate_id: string;
+            company_id: string | null;
+            job_position_id: string | null;
+          }[]) || [];
+      }
+
+      if (!active) return;
+
       if (list.length === 0) {
         setItems([]);
         return;
       }
 
-      const { data: profRows } = await supabase
-        .from('individual_profiles')
-        .select('*');
+      const [{ data: profRows }, { data: candRows }] = await Promise.all([
+        supabase.from('individual_profiles').select('*'),
+        supabase.from('candidates').select('*')
+      ]);
+
+      if (!active) return;
 
       const profileByKey = new Map<string, IndividualProfileRow>();
       ((profRows as IndividualProfileRow[]) || []).forEach((p) => {
@@ -196,21 +321,37 @@ export default function BusinessShortlistedPage() {
         if (p.user_id) profileByKey.set(String(p.user_id), p);
       });
 
+      const candByKey = new Map<string, CandidateTableRow>();
+      ((candRows as CandidateTableRow[]) || []).forEach((c) => {
+        if (c.user_id) candByKey.set(String(c.user_id), c);
+      });
+
       const merged: ShortlistedRow[] = list.map((r) => {
         const key = String(r.candidate_id);
         const p = profileByKey.get(key);
-        const resolvedUserId = String(p?.user_id || p?.id || r.candidate_id);
+        const c = candByKey.get(key);
+        const resolvedUserId = String(p?.user_id || p?.id || c?.user_id || r.candidate_id);
+
+        const pLangs = normalizeStringArray(p?.languages);
+        const cLangs = normalizeStringArray(c?.languages);
+        const languages = pLangs.length > 0 ? pLangs : cLangs;
+
+        const pSkills = normalizeStringArray(p?.skills);
+        const cSkills = normalizeStringArray(c?.skills);
+        const skills = pSkills.length > 0 ? pSkills : cSkills;
 
         return {
           id: r.id,
           candidate_id: r.candidate_id,
           candidate_user_id: resolvedUserId,
+          company_id: r.company_id,
           job_position_id: r.job_position_id,
-          full_name: p?.full_name?.trim() || copy.candidateFallback,
-          role: p?.headline?.trim() || p?.role?.trim() || copy.roleFallback,
-          location: p?.location?.trim() || '—',
+          full_name: p?.full_name?.trim() || c?.full_name?.trim() || copy.candidateFallback,
+          role: p?.headline?.trim() || p?.role?.trim() || c?.role?.trim() || copy.roleFallback,
+          location: p?.location?.trim() || c?.location?.trim() || '—',
           experience_years: Number(p?.experience_years ?? 0),
-          skills: Array.isArray(p?.skills) ? p.skills : []
+          languages,
+          skills
         };
       });
 
@@ -218,6 +359,9 @@ export default function BusinessShortlistedPage() {
     }
 
     loadShortlisted();
+    return () => {
+      active = false;
+    };
   }, [copy.candidateFallback, copy.roleFallback]);
 
   const handleRemove = async (rowId: string) => {
@@ -271,7 +415,9 @@ export default function BusinessShortlistedPage() {
   return (
     <div dir={isRtl ? 'rtl' : 'ltr'} className="w-full max-w-6xl mx-auto space-y-6">
       <div>
-        <h1 className="text-2xl sm:text-4xl font-extrabold tracking-tight text-white">{copy.title}</h1>
+        <h1 className="text-2xl sm:text-4xl font-extrabold tracking-tight text-white">
+          {copy.title}
+        </h1>
         <p className="text-xs sm:text-sm text-gray-400 mt-1.5">{copy.subtitle}</p>
       </div>
 
@@ -307,6 +453,15 @@ export default function BusinessShortlistedPage() {
                 <p className="text-xs text-gray-400">
                   {item.location} • {item.experience_years} {copy.years}
                 </p>
+
+                {item.languages.length > 0 && (
+                  <p className="text-xs text-gray-300 flex items-center gap-1.5">
+                    <Languages className="w-3.5 h-3.5 text-purple-400 shrink-0" />
+                    <span>
+                      <strong>{copy.languagesLabel}:</strong> {item.languages.join(', ')}
+                    </span>
+                  </p>
+                )}
 
                 {item.skills.length > 0 && (
                   <div className="flex flex-wrap gap-1.5 pt-1">
@@ -386,7 +541,9 @@ export default function BusinessShortlistedPage() {
             {feedback && (
               <p
                 className={
-                  feedback.type === 'ok' ? 'text-emerald-400 font-medium' : 'text-red-400 font-medium'
+                  feedback.type === 'ok'
+                    ? 'text-emerald-400 font-medium'
+                    : 'text-red-400 font-medium'
                 }
               >
                 {feedback.text}
