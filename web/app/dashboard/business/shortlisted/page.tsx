@@ -69,7 +69,10 @@ function normalizeStringArray(raw: unknown): string[] {
   return [];
 }
 
-async function resolveCompanyIdForUser(userId: string): Promise<string | null> {
+async function resolveCompanyIdForUser(
+  userId: string,
+  fallbackCompanyName?: string | null
+): Promise<string | null> {
   if (!supabase) return null;
 
   const { data: tmRow } = await supabase
@@ -80,13 +83,21 @@ async function resolveCompanyIdForUser(userId: string): Promise<string | null> {
 
   if (tmRow?.company_id) return String(tmRow.company_id);
 
-  const { data: compByOwner } = await supabase
+  const { data: compByUserId } = await supabase
     .from('companies')
     .select('id')
     .eq('user_id', userId)
     .maybeSingle();
 
-  if (compByOwner?.id) return String(compByOwner.id);
+  if (compByUserId?.id) return String(compByUserId.id);
+
+  const { data: compByOwnerId } = await supabase
+    .from('companies')
+    .select('id')
+    .eq('owner_id', userId)
+    .maybeSingle();
+
+  if (compByOwnerId?.id) return String(compByOwnerId.id);
 
   const { data: compById } = await supabase
     .from('companies')
@@ -96,7 +107,16 @@ async function resolveCompanyIdForUser(userId: string): Promise<string | null> {
 
   if (compById?.id) return String(compById.id);
 
-  return userId;
+  const { data: created } = await supabase
+    .from('companies')
+    .insert({
+      user_id: userId,
+      name: fallbackCompanyName?.trim() || 'Company'
+    })
+    .select('id')
+    .maybeSingle();
+
+  return created?.id ? String(created.id) : null;
 }
 
 const SHORTLISTED_COPY: Record<
@@ -268,7 +288,9 @@ export default function BusinessShortlistedPage() {
 
       const { data: authData } = await supabase.auth.getUser();
       const currentUserId = authData?.user?.id || null;
-      const resolvedCompanyId = currentUserId ? await resolveCompanyIdForUser(currentUserId) : null;
+      const resolvedCompanyId = currentUserId
+        ? await resolveCompanyIdForUser(currentUserId, companyName)
+        : null;
 
       let shortQuery = supabase
         .from('shortlisted_candidates')
@@ -362,7 +384,7 @@ export default function BusinessShortlistedPage() {
     return () => {
       active = false;
     };
-  }, [copy.candidateFallback, copy.roleFallback]);
+  }, [companyName, copy.candidateFallback, copy.roleFallback]);
 
   const handleRemove = async (rowId: string) => {
     setItems((prev) => prev.filter((item) => item.id !== rowId));

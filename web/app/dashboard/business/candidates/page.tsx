@@ -158,7 +158,10 @@ function parseJsonArray<T>(raw: unknown): T[] {
   return [];
 }
 
-async function resolveCompanyIdForUser(userId: string): Promise<string | null> {
+async function resolveCompanyIdForUser(
+  userId: string,
+  fallbackCompanyName?: string | null
+): Promise<string | null> {
   if (!supabase) return null;
 
   const { data: tmRow } = await supabase
@@ -169,13 +172,21 @@ async function resolveCompanyIdForUser(userId: string): Promise<string | null> {
 
   if (tmRow?.company_id) return String(tmRow.company_id);
 
-  const { data: compByOwner } = await supabase
+  const { data: compByUserId } = await supabase
     .from('companies')
     .select('id')
     .eq('user_id', userId)
     .maybeSingle();
 
-  if (compByOwner?.id) return String(compByOwner.id);
+  if (compByUserId?.id) return String(compByUserId.id);
+
+  const { data: compByOwnerId } = await supabase
+    .from('companies')
+    .select('id')
+    .eq('owner_id', userId)
+    .maybeSingle();
+
+  if (compByOwnerId?.id) return String(compByOwnerId.id);
 
   const { data: compById } = await supabase
     .from('companies')
@@ -185,7 +196,16 @@ async function resolveCompanyIdForUser(userId: string): Promise<string | null> {
 
   if (compById?.id) return String(compById.id);
 
-  return userId;
+  const { data: created } = await supabase
+    .from('companies')
+    .insert({
+      user_id: userId,
+      name: fallbackCompanyName?.trim() || 'Company'
+    })
+    .select('id')
+    .maybeSingle();
+
+  return created?.id ? String(created.id) : null;
 }
 
 const CANDIDATES_COPY: Record<
@@ -442,7 +462,9 @@ export default function BusinessCandidatesPage() {
 
       const { data: authData } = await supabase.auth.getUser();
       const currentUserId = authData?.user?.id || null;
-      const resolvedCompanyId = currentUserId ? await resolveCompanyIdForUser(currentUserId) : null;
+      const resolvedCompanyId = currentUserId
+        ? await resolveCompanyIdForUser(currentUserId, companyName)
+        : null;
 
       if (active) setCompanyId(resolvedCompanyId);
 
@@ -569,7 +591,7 @@ export default function BusinessCandidatesPage() {
     return () => {
       active = false;
     };
-  }, [copy.candidateFallback, copy.roleFallback]);
+  }, [companyName, copy.candidateFallback, copy.roleFallback]);
 
   const filtered = useMemo(() => {
     const q = searchTerm.trim().toLowerCase();
@@ -624,29 +646,33 @@ export default function BusinessCandidatesPage() {
     if (!activeCompanyId) {
       const { data: authData } = await supabase.auth.getUser();
       if (authData?.user?.id) {
-        activeCompanyId = await resolveCompanyIdForUser(authData.user.id);
+        activeCompanyId = await resolveCompanyIdForUser(authData.user.id, companyName);
         setCompanyId(activeCompanyId);
       }
     }
 
+    if (!activeCompanyId) {
+      setShortlistedIds((prev) =>
+        exists ? [...prev, candidateId] : prev.filter((id) => id !== candidateId)
+      );
+      return;
+    }
+
     if (exists) {
-      let delQuery = supabase
+      await supabase
         .from('shortlisted_candidates')
         .delete()
-        .eq('candidate_id', candidateId);
-      if (activeCompanyId) {
-        delQuery = delQuery.eq('company_id', activeCompanyId);
-      }
-      await delQuery;
+        .eq('candidate_id', candidateId)
+        .eq('company_id', activeCompanyId);
     } else {
-      const payload: Record<string, string | null> = {
+      const { error } = await supabase.from('shortlisted_candidates').insert({
         candidate_id: candidateId,
+        company_id: activeCompanyId,
         job_position_id: null
-      };
-      if (activeCompanyId) {
-        payload.company_id = activeCompanyId;
+      });
+      if (error) {
+        setShortlistedIds((prev) => prev.filter((id) => id !== candidateId));
       }
-      await supabase.from('shortlisted_candidates').insert(payload);
     }
   };
 
