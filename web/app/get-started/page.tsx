@@ -10,14 +10,16 @@ import {
   Mail,
   Lock,
   Briefcase,
-  MapPin,
+  Layers,
   Globe,
+  MapPin,
   CheckCircle2,
   ArrowRight,
   Eye,
   EyeOff
 } from 'lucide-react';
 import { supabase, type LangCode } from '@/lib/business-supabase';
+import { normalizeLang } from '@/lib/onboarding-flow';
 
 const SIX_LANGUAGES: { code: LangCode; label: string }[] = [
   { code: 'en', label: 'EN' },
@@ -48,10 +50,14 @@ const SIGNUP_COPY: Record<
     companyNamePlaceholder: string;
     industryLabel: string;
     industryPlaceholder: string;
+    sectorLabel: string;
+    sectorPlaceholder: string;
     targetRoleLabel: string;
     targetRolePlaceholder: string;
-    locationLabel: string;
-    locationPlaceholder: string;
+    countryLabel: string;
+    countryPlaceholder: string;
+    cityLabel: string;
+    cityPlaceholder: string;
     passwordLabel: string;
     passwordPlaceholder: string;
     submitBtn: string;
@@ -78,12 +84,16 @@ const SIGNUP_COPY: Record<
     emailPlaceholder: 'you@company.com',
     companyNameLabel: 'Company Name',
     companyNamePlaceholder: 'e.g. Acme Global Tech',
-    industryLabel: 'Industry / Sector',
-    industryPlaceholder: 'e.g. Fintech, Software, Healthcare',
+    industryLabel: 'Industry',
+    industryPlaceholder: 'e.g. Information Technology, Financial Services',
+    sectorLabel: 'Sector',
+    sectorPlaceholder: 'e.g. FinTech, Cloud Software, Retail Banking',
     targetRoleLabel: 'Primary Role / Title',
     targetRolePlaceholder: 'e.g. Senior Data Analyst',
-    locationLabel: 'Country / City',
-    locationPlaceholder: 'e.g. Lisbon, London, Remote',
+    countryLabel: 'Country',
+    countryPlaceholder: 'e.g. Mozambique, Portugal, Germany',
+    cityLabel: 'City',
+    cityPlaceholder: 'e.g. Maputo, Lisbon, Berlin',
     passwordLabel: 'Create Password (min. 8 characters)',
     passwordPlaceholder: '••••••••',
     submitBtn: 'Create Account & Send Verification',
@@ -109,12 +119,16 @@ const SIGNUP_COPY: Record<
     emailPlaceholder: 'nome@empresa.com',
     companyNameLabel: 'Nome da Empresa',
     companyNamePlaceholder: 'ex: TechGlobal Lda',
-    industryLabel: 'Setor de Atividade',
-    industryPlaceholder: 'ex: Tecnologia, Banca, Saúde',
+    industryLabel: 'Indústria',
+    industryPlaceholder: 'ex: Tecnologias de Informação, Banca e Finanças',
+    sectorLabel: 'Setor',
+    sectorPlaceholder: 'ex: FinTech, Software, Saúde Privada',
     targetRoleLabel: 'Cargo / Área Principal',
     targetRolePlaceholder: 'ex: Analista de Dados Sénior',
-    locationLabel: 'País / Cidade',
-    locationPlaceholder: 'ex: Maputo, Lisboa, Remoto',
+    countryLabel: 'País',
+    countryPlaceholder: 'ex: Moçambique, Portugal, Brasil',
+    cityLabel: 'Cidade',
+    cityPlaceholder: 'ex: Maputo, Lisboa, São Paulo',
     passwordLabel: 'Criar Palavra-passe (mín. 8 caracteres)',
     passwordPlaceholder: '••••••••',
     submitBtn: 'Criar Conta e Enviar Verificação',
@@ -140,12 +154,16 @@ const SIGNUP_COPY: Record<
     emailPlaceholder: 'tu@empresa.com',
     companyNameLabel: 'Nombre de la Empresa',
     companyNamePlaceholder: 'ej. Innovación Global S.A.',
-    industryLabel: 'Sector / Industria',
-    industryPlaceholder: 'ej. Software, Finanzas, Salud',
+    industryLabel: 'Industria',
+    industryPlaceholder: 'ej. Tecnología de la Información, Finanzas',
+    sectorLabel: 'Sector',
+    sectorPlaceholder: 'ej. FinTech, Software, Salud',
     targetRoleLabel: 'Puesto / Área Principal',
     targetRolePlaceholder: 'ej. Ingeniero Full-Stack',
-    locationLabel: 'País / Ciudad',
-    locationPlaceholder: 'ej. Madrid, Bogotá, Remoto',
+    countryLabel: 'País',
+    countryPlaceholder: 'ej. España, Colombia, México',
+    cityLabel: 'Ciudad',
+    cityPlaceholder: 'ej. Madrid, Bogotá, Ciudad de México',
     passwordLabel: 'Crear Contraseña (mín. 8 caracteres)',
     passwordPlaceholder: '••••••••',
     submitBtn: 'Crear Cuenta y Enviar Verificación',
@@ -171,12 +189,16 @@ const SIGNUP_COPY: Record<
     emailPlaceholder: 'vous@entreprise.com',
     companyNameLabel: 'Nom de l’Entreprise',
     companyNamePlaceholder: 'ex. Horizon Tech SAS',
-    industryLabel: 'Secteur d’Activité',
-    industryPlaceholder: 'ex. Logiciel, Finance, Santé',
+    industryLabel: 'Industrie',
+    industryPlaceholder: 'ex. Technologies de l’Information, Finance',
+    sectorLabel: 'Secteur',
+    sectorPlaceholder: 'ex. FinTech, Logiciel, Santé',
     targetRoleLabel: 'Poste / Domaine Principal',
     targetRolePlaceholder: 'ex. Data Scientist Senior',
-    locationLabel: 'Pays / Ville',
-    locationPlaceholder: 'ex. Paris, Montréal, Télétravail',
+    countryLabel: 'Pays',
+    countryPlaceholder: 'ex. France, Canada, Belgique',
+    cityLabel: 'Ville',
+    cityPlaceholder: 'ex. Paris, Montréal, Bruxelles',
     passwordLabel: 'Créer un Mot de passe (min. 8 caractères)',
     passwordPlaceholder: '••••••••',
     submitBtn: 'Créer le Compte et Vérifier',
@@ -202,12 +224,16 @@ const SIGNUP_COPY: Record<
     emailPlaceholder: 'sie@unternehmen.de',
     companyNameLabel: 'Unternehmensname',
     companyNamePlaceholder: 'z.B. NordTech GmbH',
-    industryLabel: 'Branche',
-    industryPlaceholder: 'z.B. Software, Finanzen, Gesundheit',
+    industryLabel: 'Industrie',
+    industryPlaceholder: 'z.B. Informationstechnologie, Finanzwesen',
+    sectorLabel: 'Sektor',
+    sectorPlaceholder: 'z.B. FinTech, Software, Gesundheit',
     targetRoleLabel: 'Hauptposition / Fachbereich',
     targetRolePlaceholder: 'z.B. Senior Software Engineer',
-    locationLabel: 'Land / Stadt',
-    locationPlaceholder: 'z.B. Berlin, München, Remote',
+    countryLabel: 'Land',
+    countryPlaceholder: 'z.B. Deutschland, Österreich, Schweiz',
+    cityLabel: 'Stadt',
+    cityPlaceholder: 'z.B. Berlin, Wien, Zürich',
     passwordLabel: 'Passwort erstellen (mind. 8 Zeichen)',
     passwordPlaceholder: '••••••••',
     submitBtn: 'Konto Erstellen & Bestätigung Senden',
@@ -233,12 +259,16 @@ const SIGNUP_COPY: Record<
     emailPlaceholder: 'name@company.com',
     companyNameLabel: 'اسم الشركة',
     companyNamePlaceholder: 'مثال: شركة التقنية العالمية',
-    industryLabel: 'القطاع / المجال',
-    industryPlaceholder: 'مثال: البرمجيات، المالية، الرعاية الصحية',
+    industryLabel: 'الصناعة',
+    industryPlaceholder: 'مثال: تقنية المعلومات، الخدمات المالية',
+    sectorLabel: 'القطاع',
+    sectorPlaceholder: 'مثال: FinTech، البرمجيات، الرعاية الصحية',
     targetRoleLabel: 'المسمى الوظيفي الرئيسي',
     targetRolePlaceholder: 'مثال: محلل بيانات أول',
-    locationLabel: 'الدولة / المدينة',
-    locationPlaceholder: 'مثال: دبي، الرياض، عن بُعد',
+    countryLabel: 'الدولة',
+    countryPlaceholder: 'مثال: الإمارات، السعودية، قطر',
+    cityLabel: 'المدينة',
+    cityPlaceholder: 'مثال: دبي، الرياض، الدوحة',
     passwordLabel: 'إنشاء كلمة مرور (8 أحرف على الأقل)',
     passwordPlaceholder: '••••••••',
     submitBtn: 'إنشاء الحساب وإرسال رابط التحقق',
@@ -254,19 +284,19 @@ const SIGNUP_COPY: Record<
 
 function GetStartedContent() {
   const searchParams = useSearchParams();
-  const initialLang = (searchParams.get('lang') as LangCode) || 'en';
+  const initialLang = normalizeLang(searchParams.get('lang'));
   const initialRole = searchParams.get('role') === 'candidate' ? 'candidate' : 'business';
 
-  const [lang, setLang] = useState<LangCode>(
-    SIX_LANGUAGES.some((l) => l.code === initialLang) ? initialLang : 'en'
-  );
+  const [lang, setLang] = useState<LangCode>(initialLang);
   const [role, setRole] = useState<AccountRole>(initialRole);
   const [fullName, setFullName] = useState('');
   const [email, setEmail] = useState('');
   const [companyName, setCompanyName] = useState('');
   const [industry, setIndustry] = useState('');
+  const [sector, setSector] = useState('');
   const [targetRole, setTargetRole] = useState('');
-  const [location, setLocation] = useState('');
+  const [country, setCountry] = useState('');
+  const [city, setCity] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
 
@@ -278,9 +308,9 @@ function GetStartedContent() {
   const isRtl = lang === 'ar';
 
   useEffect(() => {
-    const qLang = searchParams.get('lang') as LangCode;
-    if (qLang && SIX_LANGUAGES.some((l) => l.code === qLang)) {
-      setLang(qLang);
+    const rawLang = searchParams.get('lang');
+    if (rawLang) {
+      setLang(normalizeLang(rawLang));
     }
     const qRole = searchParams.get('role');
     if (qRole === 'candidate' || qRole === 'business') {
@@ -304,20 +334,29 @@ function GetStartedContent() {
         return;
       }
 
+      const trimmedIndustry = industry.trim();
+      const trimmedSector = sector.trim();
+      const trimmedCountry = country.trim();
+      const trimmedCity = city.trim();
+      const combinedLocation = [trimmedCity, trimmedCountry].filter(Boolean).join(', ');
+
       const metadata =
         role === 'business'
           ? {
               role: 'business',
               full_name: fullName.trim(),
               company_name: companyName.trim(),
-              industry: industry.trim(),
+              industry: trimmedIndustry,
+              sector: trimmedSector,
               preferred_lang: lang
             }
           : {
               role: 'candidate',
               full_name: fullName.trim(),
               target_role: targetRole.trim(),
-              location: location.trim(),
+              country: trimmedCountry,
+              city: trimmedCity,
+              location: combinedLocation,
               preferred_lang: lang
             };
 
@@ -344,11 +383,11 @@ function GetStartedContent() {
   return (
     <div
       dir={isRtl ? 'rtl' : 'ltr'}
-      className="min-h-screen bg-[#05020a] text-white flex flex-col font-sans"
+      className="min-h-screen bg-[#05020a] text-white flex flex-col overflow-x-hidden font-sans"
     >
-      <header className="w-full max-w-7xl mx-auto px-6 py-5 flex items-center justify-between gap-4">
-        <Link href={`/?lang=${lang}`} className="flex items-center gap-3">
-          <div className="w-9 h-9 rounded-xl bg-purple-950/40 border border-purple-500/40 flex items-center justify-center p-1">
+      <header className="w-full max-w-7xl mx-auto px-4 sm:px-6 py-4 sm:py-5 flex items-center justify-between gap-2">
+        <Link href={`/?lang=${lang}`} className="flex items-center gap-2 sm:gap-3 shrink-0">
+          <div className="w-9 h-9 rounded-xl bg-purple-950/40 border border-purple-500/40 flex items-center justify-center p-1 shrink-0">
             <Image
               src="/images/logo-icon.png"
               alt="SkillGap Logo"
@@ -357,14 +396,14 @@ function GetStartedContent() {
               className="w-full h-full object-contain"
             />
           </div>
-          <span className="text-lg font-extrabold tracking-wider bg-gradient-to-r from-purple-400 via-indigo-300 to-purple-500 bg-clip-text text-transparent">
+          <span className="text-base sm:text-lg font-extrabold tracking-wider whitespace-nowrap bg-gradient-to-r from-purple-400 via-indigo-300 to-purple-500 bg-clip-text text-transparent">
             SKILLGAP
           </span>
         </Link>
 
-        <div className="flex items-center gap-3">
-          <div className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-[#0e081a] border border-purple-500/25">
-            <Globe className="w-3.5 h-3.5 text-purple-400" />
+        <div className="flex items-center gap-1.5 sm:gap-3 shrink-0">
+          <div className="flex items-center gap-1 px-2 sm:px-2.5 py-1.5 rounded-xl bg-[#0e081a] border border-purple-500/25 shrink-0">
+            <Globe className="w-3.5 h-3.5 text-purple-400 shrink-0" />
             <select
               aria-label="Language"
               value={lang}
@@ -381,14 +420,14 @@ function GetStartedContent() {
 
           <Link
             href={`/login?lang=${lang}`}
-            className="text-xs font-semibold text-gray-300 hover:text-white px-2.5 py-1.5"
+            className="text-xs font-semibold text-gray-300 hover:text-white px-2 sm:px-2.5 py-1.5 whitespace-nowrap shrink-0"
           >
             {copy.signInNav}
           </Link>
 
           <Link
             href={`/get-started?lang=${lang}`}
-            className="px-4 py-2 rounded-xl bg-[#6d28d9] hover:bg-[#7c3aed] text-xs font-bold text-white transition"
+            className="px-3 sm:px-4 py-2 rounded-xl bg-[#6d28d9] hover:bg-[#7c3aed] text-xs font-bold text-white whitespace-nowrap shrink-0 transition"
           >
             {copy.getStartedNav}
           </Link>
@@ -396,7 +435,7 @@ function GetStartedContent() {
       </header>
 
       <main className="flex-1 flex items-center justify-center px-4 py-8">
-        <div className="w-full max-w-lg rounded-2xl bg-[#0b0614] border border-purple-500/30 shadow-[0_0_50px_-15px_rgba(124,58,237,0.45)] p-7 space-y-6">
+        <div className="w-full max-w-lg rounded-2xl bg-[#0b0614] border border-purple-500/30 shadow-[0_0_50px_-15px_rgba(124,58,237,0.45)] p-5 sm:p-7 space-y-6">
           {verificationSent ? (
             <div className="text-center space-y-4 py-4">
               <div className="w-14 h-14 rounded-2xl bg-emerald-950/60 border border-emerald-500/40 flex items-center justify-center mx-auto text-emerald-400">
@@ -423,35 +462,35 @@ function GetStartedContent() {
                 <span className="inline-block px-3 py-1 rounded-full bg-[#1a0d33] border border-purple-500/35 text-[10px] font-bold tracking-widest text-purple-300 uppercase">
                   {copy.badge}
                 </span>
-                <h1 className="text-2xl font-extrabold text-white">{copy.title}</h1>
+                <h1 className="text-xl sm:text-2xl font-extrabold text-white">{copy.title}</h1>
                 <p className="text-xs text-gray-400">{copy.subtitle}</p>
               </div>
 
-              <div className="grid grid-cols-2 gap-2.5 p-1 rounded-xl bg-[#080410] border border-white/[0.08] text-xs">
+              <div className="grid grid-cols-2 gap-2 p-1 rounded-xl bg-[#080410] border border-white/[0.08] text-xs">
                 <button
                   type="button"
                   onClick={() => setRole('business')}
-                  className={`flex items-center justify-center gap-2 py-2.5 rounded-lg font-bold transition cursor-pointer ${
+                  className={`flex items-center justify-center gap-1.5 sm:gap-2 py-2.5 px-2 rounded-lg font-bold whitespace-nowrap transition cursor-pointer ${
                     role === 'business'
                       ? 'bg-[#6d28d9] text-white shadow'
                       : 'text-gray-400 hover:text-white'
                   }`}
                 >
-                  <Building2 className="w-4 h-4" />
-                  <span>{copy.businessTab}</span>
+                  <Building2 className="w-4 h-4 shrink-0" />
+                  <span className="truncate">{copy.businessTab}</span>
                 </button>
 
                 <button
                   type="button"
                   onClick={() => setRole('candidate')}
-                  className={`flex items-center justify-center gap-2 py-2.5 rounded-lg font-bold transition cursor-pointer ${
+                  className={`flex items-center justify-center gap-1.5 sm:gap-2 py-2.5 px-2 rounded-lg font-bold whitespace-nowrap transition cursor-pointer ${
                     role === 'candidate'
                       ? 'bg-[#6d28d9] text-white shadow'
                       : 'text-gray-400 hover:text-white'
                   }`}
                 >
-                  <User className="w-4 h-4" />
-                  <span>{copy.candidateTab}</span>
+                  <User className="w-4 h-4 shrink-0" />
+                  <span className="truncate">{copy.candidateTab}</span>
                 </button>
               </div>
 
@@ -484,7 +523,7 @@ function GetStartedContent() {
                 </div>
 
                 {role === 'business' ? (
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div className="space-y-3">
                     <div className="space-y-1.5">
                       <label className="block text-gray-300 font-semibold">
                         {copy.companyNameLabel}
@@ -502,25 +541,44 @@ function GetStartedContent() {
                       </div>
                     </div>
 
-                    <div className="space-y-1.5">
-                      <label className="block text-gray-300 font-semibold">
-                        {copy.industryLabel}
-                      </label>
-                      <div className="relative">
-                        <Briefcase className="w-4 h-4 text-gray-500 absolute top-1/2 -translate-y-1/2 left-3" />
-                        <input
-                          type="text"
-                          required
-                          value={industry}
-                          onChange={(e) => setIndustry(e.target.value)}
-                          placeholder={copy.industryPlaceholder}
-                          className="w-full pl-9 pr-3 py-2.5 rounded-xl bg-[#080410] border border-purple-500/30 text-white placeholder-gray-500 focus:outline-none focus:border-purple-400"
-                        />
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                      <div className="space-y-1.5">
+                        <label className="block text-gray-300 font-semibold">
+                          {copy.industryLabel}
+                        </label>
+                        <div className="relative">
+                          <Briefcase className="w-4 h-4 text-gray-500 absolute top-1/2 -translate-y-1/2 left-3" />
+                          <input
+                            type="text"
+                            required
+                            value={industry}
+                            onChange={(e) => setIndustry(e.target.value)}
+                            placeholder={copy.industryPlaceholder}
+                            className="w-full pl-9 pr-3 py-2.5 rounded-xl bg-[#080410] border border-purple-500/30 text-white placeholder-gray-500 focus:outline-none focus:border-purple-400"
+                          />
+                        </div>
+                      </div>
+
+                      <div className="space-y-1.5">
+                        <label className="block text-gray-300 font-semibold">
+                          {copy.sectorLabel}
+                        </label>
+                        <div className="relative">
+                          <Layers className="w-4 h-4 text-gray-500 absolute top-1/2 -translate-y-1/2 left-3" />
+                          <input
+                            type="text"
+                            required
+                            value={sector}
+                            onChange={(e) => setSector(e.target.value)}
+                            placeholder={copy.sectorPlaceholder}
+                            className="w-full pl-9 pr-3 py-2.5 rounded-xl bg-[#080410] border border-purple-500/30 text-white placeholder-gray-500 focus:outline-none focus:border-purple-400"
+                          />
+                        </div>
                       </div>
                     </div>
                   </div>
                 ) : (
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div className="space-y-3">
                     <div className="space-y-1.5">
                       <label className="block text-gray-300 font-semibold">
                         {copy.targetRoleLabel}
@@ -538,20 +596,39 @@ function GetStartedContent() {
                       </div>
                     </div>
 
-                    <div className="space-y-1.5">
-                      <label className="block text-gray-300 font-semibold">
-                        {copy.locationLabel}
-                      </label>
-                      <div className="relative">
-                        <MapPin className="w-4 h-4 text-gray-500 absolute top-1/2 -translate-y-1/2 left-3" />
-                        <input
-                          type="text"
-                          required
-                          value={location}
-                          onChange={(e) => setLocation(e.target.value)}
-                          placeholder={copy.locationPlaceholder}
-                          className="w-full pl-9 pr-3 py-2.5 rounded-xl bg-[#080410] border border-purple-500/30 text-white placeholder-gray-500 focus:outline-none focus:border-purple-400"
-                        />
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                      <div className="space-y-1.5">
+                        <label className="block text-gray-300 font-semibold">
+                          {copy.countryLabel}
+                        </label>
+                        <div className="relative">
+                          <Globe className="w-4 h-4 text-gray-500 absolute top-1/2 -translate-y-1/2 left-3" />
+                          <input
+                            type="text"
+                            required
+                            value={country}
+                            onChange={(e) => setCountry(e.target.value)}
+                            placeholder={copy.countryPlaceholder}
+                            className="w-full pl-9 pr-3 py-2.5 rounded-xl bg-[#080410] border border-purple-500/30 text-white placeholder-gray-500 focus:outline-none focus:border-purple-400"
+                          />
+                        </div>
+                      </div>
+
+                      <div className="space-y-1.5">
+                        <label className="block text-gray-300 font-semibold">
+                          {copy.cityLabel}
+                        </label>
+                        <div className="relative">
+                          <MapPin className="w-4 h-4 text-gray-500 absolute top-1/2 -translate-y-1/2 left-3" />
+                          <input
+                            type="text"
+                            required
+                            value={city}
+                            onChange={(e) => setCity(e.target.value)}
+                            placeholder={copy.cityPlaceholder}
+                            className="w-full pl-9 pr-3 py-2.5 rounded-xl bg-[#080410] border border-purple-500/30 text-white placeholder-gray-500 focus:outline-none focus:border-purple-400"
+                          />
+                        </div>
                       </div>
                     </div>
                   </div>
