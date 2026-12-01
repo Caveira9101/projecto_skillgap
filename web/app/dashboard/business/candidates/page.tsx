@@ -44,6 +44,7 @@ interface IndividualProfileRow {
 }
 
 interface CandidateTableRow {
+  id?: string | null;
   user_id?: string | null;
   full_name?: string | null;
   role?: string | null;
@@ -92,6 +93,7 @@ interface CandidateDocumentItem {
 interface CandidateRecord {
   id: string;
   user_id: string;
+  candidate_table_id?: string | null;
   full_name: string;
   role: string;
   location: string;
@@ -213,6 +215,62 @@ async function resolveCompanyIdForUser(
     .maybeSingle();
 
   return createdByOwner?.id ? String(createdByOwner.id) : null;
+}
+
+async function ensureCandidateTableId(cand: CandidateRecord): Promise<string | null> {
+  if (!supabase) return null;
+  if (cand.candidate_table_id) return cand.candidate_table_id;
+
+  const targetUserId = cand.user_id || cand.id;
+
+  const { data: byUserId } = await supabase
+    .from('candidates')
+    .select('id')
+    .eq('user_id', targetUserId)
+    .maybeSingle();
+
+  if (byUserId?.id) return String(byUserId.id);
+
+  const { data: byId } = await supabase
+    .from('candidates')
+    .select('id')
+    .eq('id', targetUserId)
+    .maybeSingle();
+
+  if (byId?.id) return String(byId.id);
+
+  const { data: insertedWithId } = await supabase
+    .from('candidates')
+    .insert({
+      id: targetUserId,
+      user_id: targetUserId,
+      full_name: cand.full_name,
+      role: cand.role,
+      location: cand.location,
+      languages: cand.languages,
+      skills: cand.skills,
+      availability: cand.availability
+    })
+    .select('id')
+    .maybeSingle();
+
+  if (insertedWithId?.id) return String(insertedWithId.id);
+
+  const { data: insertedAutoId } = await supabase
+    .from('candidates')
+    .insert({
+      user_id: targetUserId,
+      full_name: cand.full_name,
+      role: cand.role,
+      location: cand.location,
+      languages: cand.languages,
+      skills: cand.skills,
+      availability: cand.availability
+    })
+    .select('id')
+    .maybeSingle();
+
+  return insertedAutoId?.id ? String(insertedAutoId.id) : null;
 }
 
 const CANDIDATES_COPY: Record<
@@ -500,6 +558,7 @@ export default function BusinessCandidatesPage() {
       const candByUser = new Map<string, CandidateTableRow>();
       for (const c of candRows) {
         if (c.user_id) candByUser.set(String(c.user_id), c);
+        if (c.id) candByUser.set(String(c.id), c);
       }
 
       const eduByUser = new Map<string, CandidateEducationItem[]>();
@@ -528,7 +587,7 @@ export default function BusinessCandidatesPage() {
 
       const mapped: CandidateRecord[] = rows.map((p) => {
         const uid = p.user_id || p.id;
-        const extraCand = candByUser.get(uid);
+        const extraCand = candByUser.get(uid) || candByUser.get(p.id);
 
         const fromEduTable = eduByUser.get(uid) || [];
         const fallbackEdu = parseJsonArray<CandidateEducationItem>(p.education);
@@ -565,6 +624,7 @@ export default function BusinessCandidatesPage() {
         return {
           id: uid,
           user_id: uid,
+          candidate_table_id: extraCand?.id ? String(extraCand.id) : null,
           full_name: p.full_name?.trim() || extraCand?.full_name?.trim() || copy.candidateFallback,
           role:
             p.headline?.trim() ||
@@ -588,10 +648,21 @@ export default function BusinessCandidatesPage() {
         };
       });
 
-      setCandidates(mapped);
-      setShortlistedIds(
+      const rawShortIds = new Set(
         ((shortRes.data as { candidate_id: string }[]) || []).map((r) => String(r.candidate_id))
       );
+
+      const matchedShortIds = mapped
+        .filter(
+          (c) =>
+            rawShortIds.has(c.id) ||
+            rawShortIds.has(c.user_id) ||
+            (c.candidate_table_id ? rawShortIds.has(c.candidate_table_id) : false)
+        )
+        .map((c) => c.id);
+
+      setCandidates(mapped);
+      setShortlistedIds(matchedShortIds);
     }
 
     loadData();
@@ -641,10 +712,11 @@ export default function BusinessCandidatesPage() {
     });
   }, [candidates, searchTerm]);
 
-  const toggleShortlist = async (candidateId: string) => {
-    const exists = shortlistedIds.includes(candidateId);
+  const toggleShortlist = async (cand: CandidateRecord) => {
+    const candidateKey = cand.id;
+    const exists = shortlistedIds.includes(candidateKey);
     setShortlistedIds((prev) =>
-      exists ? prev.filter((id) => id !== candidateId) : [...prev, candidateId]
+      exists ? prev.filter((id) => id !== candidateKey) : [...prev, candidateKey]
     );
 
     if (!supabase) return;
@@ -658,30 +730,40 @@ export default function BusinessCandidatesPage() {
       }
     }
 
-    if (!activeCompanyId) {
+    const dbCandidateId = await ensureCandidateTableId(cand);
+
+    if (!activeCompanyId || !dbCandidateId) {
       setShortlistedIds((prev) =>
-        exists ? [...prev, candidateId] : prev.filter((id) => id !== candidateId)
+        exists ? [...prev, candidateKey] : prev.filter((id) => id !== candidateKey)
       );
       return;
+    }
+
+    if (!cand.candidate_table_id) {
+      setCandidates((prev) =>
+        prev.map((item) =>
+          item.id === candidateKey ? { ...item, candidate_table_id: dbCandidateId } : item
+        )
+      );
     }
 
     if (exists) {
       const { error } = await supabase
         .from('shortlisted_candidates')
         .delete()
-        .eq('candidate_id', candidateId)
-        .eq('company_id', activeCompanyId);
+        .eq('company_id', activeCompanyId)
+        .in('candidate_id', Array.from(new Set([dbCandidateId, cand.id, cand.user_id])));
       if (error) {
-        setShortlistedIds((prev) => [...prev, candidateId]);
+        setShortlistedIds((prev) => [...prev, candidateKey]);
       }
     } else {
       const { error } = await supabase.from('shortlisted_candidates').insert({
-        candidate_id: candidateId,
+        candidate_id: dbCandidateId,
         company_id: activeCompanyId,
         job_position_id: null
       });
       if (error) {
-        setShortlistedIds((prev) => prev.filter((id) => id !== candidateId));
+        setShortlistedIds((prev) => prev.filter((id) => id !== candidateKey));
       }
     }
   };
@@ -790,7 +872,7 @@ export default function BusinessCandidatesPage() {
 
                     <button
                       type="button"
-                      onClick={() => toggleShortlist(cand.id)}
+                      onClick={() => toggleShortlist(cand)}
                       className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition cursor-pointer shrink-0 ${
                         saved
                           ? 'bg-emerald-500 text-black'

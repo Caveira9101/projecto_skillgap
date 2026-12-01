@@ -18,6 +18,7 @@ interface IndividualProfileRow {
 }
 
 interface CandidateTableRow {
+  id?: string | null;
   user_id?: string | null;
   full_name?: string | null;
   role?: string | null;
@@ -352,13 +353,15 @@ export default function BusinessShortlistedPage() {
 
       const candByKey = new Map<string, CandidateTableRow>();
       ((candRows as CandidateTableRow[]) || []).forEach((c) => {
+        if (c.id) candByKey.set(String(c.id), c);
         if (c.user_id) candByKey.set(String(c.user_id), c);
       });
 
       const merged: ShortlistedRow[] = list.map((r) => {
         const key = String(r.candidate_id);
-        const p = profileByKey.get(key);
         const c = candByKey.get(key);
+        const userKey = c?.user_id ? String(c.user_id) : key;
+        const p = profileByKey.get(userKey) || profileByKey.get(key);
         const resolvedUserId = String(p?.user_id || p?.id || c?.user_id || r.candidate_id);
 
         const pLangs = normalizeStringArray(p?.languages);
