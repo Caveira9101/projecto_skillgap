@@ -54,6 +54,11 @@ interface CandidateTableRow {
   availability?: string | null;
 }
 
+interface CandidateSkillRow {
+  user_id?: string | null;
+  name?: string | null;
+}
+
 interface CandidateEducationItem {
   id?: string;
   user_id?: string | null;
@@ -538,13 +543,14 @@ export default function BusinessCandidatesPage() {
         shortQuery = shortQuery.eq('company_id', resolvedCompanyId);
       }
 
-      const [profRes, candRes, shortRes, eduRes, expRes, docRes] = await Promise.all([
+      const [profRes, candRes, shortRes, eduRes, expRes, docRes, skillRes] = await Promise.all([
         supabase.from('individual_profiles').select('*'),
         supabase.from('candidates').select('*'),
         shortQuery,
         supabase.from('candidate_education').select('*'),
         supabase.from('candidate_experience').select('*'),
-        supabase.from('candidate_documents').select('*')
+        supabase.from('candidate_documents').select('*'),
+        supabase.from('candidate_skills').select('user_id,name')
       ]);
 
       if (!active) return;
@@ -554,6 +560,7 @@ export default function BusinessCandidatesPage() {
       const eduRows = (eduRes.data as CandidateEducationItem[]) || [];
       const expRows = (expRes.data as CandidateExperienceItem[]) || [];
       const docRows = (docRes.data as CandidateDocumentItem[]) || [];
+      const skillRows = (skillRes.data as CandidateSkillRow[]) || [];
 
       const candByUser = new Map<string, CandidateTableRow>();
       for (const c of candRows) {
@@ -585,6 +592,15 @@ export default function BusinessCandidatesPage() {
         docByUser.set(item.user_id, list);
       }
 
+      const skillsByUser = new Map<string, string[]>();
+      for (const item of skillRows) {
+        if (!item.user_id || !item.name?.trim()) continue;
+        const key = String(item.user_id);
+        const list = skillsByUser.get(key) || [];
+        list.push(item.name.trim());
+        skillsByUser.set(key, list);
+      }
+
       const mapped: CandidateRecord[] = rows.map((p) => {
         const uid = p.user_id || p.id;
         const extraCand = candByUser.get(uid) || candByUser.get(p.id);
@@ -603,9 +619,10 @@ export default function BusinessCandidatesPage() {
         const candLangs = normalizeStringArray(extraCand?.languages);
         const languages = profileLangs.length > 0 ? profileLangs : candLangs;
 
+        const tableSkills = skillsByUser.get(uid) || skillsByUser.get(p.id) || [];
         const profileSkills = normalizeStringArray(p.skills);
         const candSkills = normalizeStringArray(extraCand?.skills);
-        const skills = profileSkills.length > 0 ? profileSkills : candSkills;
+        const skills = Array.from(new Set([...tableSkills, ...profileSkills, ...candSkills]));
 
         const firstEdu = educationList[0];
         const educationSummary = firstEdu
