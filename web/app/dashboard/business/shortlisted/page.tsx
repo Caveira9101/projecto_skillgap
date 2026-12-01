@@ -13,6 +13,7 @@ interface IndividualProfileRow {
   role?: string | null;
   location?: string | null;
   experience_years?: number | null;
+  avatar_url?: string | null;
   languages?: unknown;
   skills?: unknown;
 }
@@ -23,6 +24,7 @@ interface CandidateTableRow {
   full_name?: string | null;
   role?: string | null;
   location?: string | null;
+  avatar_url?: string | null;
   languages?: unknown;
   skills?: unknown;
 }
@@ -37,6 +39,7 @@ interface ShortlistedRow {
   role: string;
   location: string;
   experience_years: number;
+  avatar_url: string;
   languages: string[];
   skills: string[];
 }
@@ -382,6 +385,7 @@ export default function BusinessShortlistedPage() {
           role: p?.headline?.trim() || p?.role?.trim() || c?.role?.trim() || copy.roleFallback,
           location: p?.location?.trim() || c?.location?.trim() || '—',
           experience_years: Number(p?.experience_years ?? 0),
+          avatar_url: p?.avatar_url?.trim() || c?.avatar_url?.trim() || '',
           languages,
           skills
         };
@@ -466,17 +470,25 @@ export default function BusinessShortlistedPage() {
             >
               <div className="space-y-2.5">
                 <div className="flex items-start justify-between gap-3">
-                  <div className="flex items-center gap-3">
-                    <div className="w-10 h-10 rounded-full bg-[#1a0d33] border border-purple-500/30 flex items-center justify-center text-purple-300 shrink-0">
-                      <User className="w-4 h-4" />
-                    </div>
-                    <div>
-                      <h2 className="text-sm font-bold text-white">{item.full_name}</h2>
-                      <p className="text-xs text-purple-300">{item.role}</p>
+                  <div className="flex items-center gap-3 min-w-0">
+                    {item.avatar_url ? (
+                      <img
+                        src={item.avatar_url}
+                        alt={item.full_name}
+                        className="w-10 h-10 rounded-full object-cover border border-purple-500/30 shrink-0"
+                      />
+                    ) : (
+                      <div className="w-10 h-10 rounded-full bg-[#1a0d33] border border-purple-500/30 flex items-center justify-center text-purple-300 shrink-0">
+                        <User className="w-4 h-4" />
+                      </div>
+                    )}
+                    <div className="min-w-0">
+                      <h2 className="text-sm font-bold text-white truncate">{item.full_name}</h2>
+                      <p className="text-xs text-purple-300 truncate">{item.role}</p>
                     </div>
                   </div>
 
-                  <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-purple-950/70 border border-purple-500/30 text-[11px] font-semibold text-purple-200">
+                  <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-purple-950/70 border border-purple-500/30 text-[11px] font-semibold text-purple-200 shrink-0">
                     <Bookmark className="w-3 h-3" />
                     {copy.title}
                   </span>
