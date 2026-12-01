@@ -234,38 +234,38 @@ export default function CandidateOverviewPage() {
   const freeLimit = 3;
 
   return (
-    <div className="space-y-8 animate-fadeIn">
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 bg-gradient-to-r from-purple-950/40 via-indigo-950/20 to-transparent p-6 rounded-2xl border border-purple-500/20">
-        <div>
+    <div className="space-y-6 sm:space-y-8 animate-fadeIn min-w-0">
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 bg-gradient-to-r from-purple-950/40 via-indigo-950/20 to-transparent p-4 sm:p-6 rounded-2xl border border-purple-500/20 min-w-0">
+        <div className="min-w-0">
           <span className="px-2.5 py-0.5 rounded-full bg-purple-950/80 border border-purple-500/30 text-purple-300 text-[10px] font-bold uppercase tracking-wider">
             {ov.planBadge}: {candidate?.planTier || 'free'}
           </span>
-          <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-white mt-1.5">
+          <h1 className="text-xl sm:text-3xl font-bold tracking-tight text-white mt-1.5">
             {ov.title}
           </h1>
-          <p className="text-sm text-gray-400 mt-1">{ov.subtitle}</p>
+          <p className="text-xs sm:text-sm text-gray-400 mt-1">{ov.subtitle}</p>
         </div>
 
         <Link
           href="/dashboard/candidate/subscriptions"
-          className="px-4 py-2.5 rounded-xl bg-gradient-to-r from-purple-600 to-indigo-600 text-white font-semibold text-xs shadow-lg shadow-purple-600/25 hover:opacity-95 transition flex items-center gap-2 self-start md:self-auto"
+          className="px-4 py-2.5 rounded-xl bg-gradient-to-r from-purple-600 to-indigo-600 text-white font-semibold text-xs whitespace-nowrap shrink-0 shadow-lg shadow-purple-600/25 hover:opacity-95 transition flex items-center justify-center gap-2 self-start md:self-auto"
         >
           <span>{ov.manageSubBtn}</span>
-          <ArrowRight className="w-4 h-4" />
+          <ArrowRight className="w-4 h-4 shrink-0" />
         </Link>
       </div>
 
       {/* Cartão de Entrevistas (3 no plano Grátis vs. Ilimitadas nos planos pagos) */}
-      <div className="p-6 rounded-2xl bg-[#0c0716] border border-purple-500/30 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div className="flex items-start gap-3.5">
+      <div className="p-4 sm:p-6 rounded-2xl bg-[#0c0716] border border-purple-500/30 flex flex-col sm:flex-row sm:items-center justify-between gap-4 min-w-0">
+        <div className="flex items-start gap-3.5 min-w-0">
           <div className="w-11 h-11 rounded-2xl bg-purple-600/20 border border-purple-500/30 flex items-center justify-center text-purple-300 shrink-0">
             {isUnlimited ? <InfinityIcon className="w-5 h-5" /> : <Video className="w-5 h-5" />}
           </div>
-          <div>
+          <div className="min-w-0">
             <p className="text-xs font-bold uppercase tracking-wider text-gray-400">
               {ov.interviewsCardTitle}
             </p>
-            <p className="text-xl font-extrabold text-white mt-0.5">
+            <p className="text-lg sm:text-xl font-extrabold text-white mt-0.5">
               {isUnlimited ? ov.unlimitedLabel : ov.freeQuotaLabel(interviewsUsed, freeLimit)}
             </p>
             <p className="text-xs text-gray-400 mt-0.5">
@@ -277,7 +277,7 @@ export default function CandidateOverviewPage() {
         {!isUnlimited && (
           <Link
             href="/dashboard/candidate/subscriptions"
-            className="px-4 py-2 rounded-xl bg-white/5 hover:bg-white/10 border border-purple-500/30 text-xs font-semibold text-purple-200 transition self-start sm:self-center"
+            className="px-4 py-2 rounded-xl bg-white/5 hover:bg-white/10 border border-purple-500/30 text-xs font-semibold text-purple-200 whitespace-nowrap shrink-0 transition self-start sm:self-center"
           >
             {ov.manageSubBtn}
           </Link>
@@ -286,93 +286,93 @@ export default function CandidateOverviewPage() {
 
       {/* Métricas em Tempo Real */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <div className="p-5 rounded-2xl bg-[#0c0716] border border-purple-900/40">
-          <div className="flex items-center justify-between mb-3">
+        <div className="p-5 rounded-2xl bg-[#0c0716] border border-purple-900/40 min-w-0">
+          <div className="flex items-center justify-between gap-2 mb-3">
             <span className="text-xs font-semibold text-gray-400 uppercase tracking-wider">
               {ov.applicationsTitle}
             </span>
-            <div className="w-8 h-8 rounded-xl bg-purple-600/20 text-purple-400 flex items-center justify-center">
+            <div className="w-8 h-8 rounded-xl bg-purple-600/20 text-purple-400 flex items-center justify-center shrink-0">
               <Briefcase className="w-4 h-4" />
             </div>
           </div>
-          <p className="text-3xl font-extrabold text-white">{applicationsCount}</p>
+          <p className="text-2xl sm:text-3xl font-extrabold text-white">{applicationsCount}</p>
           <p className="text-xs text-gray-400 mt-1">{ov.applicationsSub}</p>
         </div>
 
-        <div className="p-5 rounded-2xl bg-[#0c0716] border border-purple-900/40">
-          <div className="flex items-center justify-between mb-3">
+        <div className="p-5 rounded-2xl bg-[#0c0716] border border-purple-900/40 min-w-0">
+          <div className="flex items-center justify-between gap-2 mb-3">
             <span className="text-xs font-semibold text-gray-400 uppercase tracking-wider">
               {ov.viewsTitle}
             </span>
-            <div className="w-8 h-8 rounded-xl bg-blue-600/20 text-blue-400 flex items-center justify-center">
+            <div className="w-8 h-8 rounded-xl bg-blue-600/20 text-blue-400 flex items-center justify-center shrink-0">
               <Eye className="w-4 h-4" />
             </div>
           </div>
-          <p className="text-3xl font-extrabold text-white">{viewsCount}</p>
+          <p className="text-2xl sm:text-3xl font-extrabold text-white">{viewsCount}</p>
           <p className="text-xs text-gray-400 mt-1">{ov.viewsSub}</p>
         </div>
 
-        <div className="p-5 rounded-2xl bg-[#0c0716] border border-purple-900/40">
-          <div className="flex items-center justify-between mb-3">
+        <div className="p-5 rounded-2xl bg-[#0c0716] border border-purple-900/40 min-w-0">
+          <div className="flex items-center justify-between gap-2 mb-3">
             <span className="text-xs font-semibold text-gray-400 uppercase tracking-wider">
               {ov.savedTitle}
             </span>
-            <div className="w-8 h-8 rounded-xl bg-amber-600/20 text-amber-400 flex items-center justify-center">
+            <div className="w-8 h-8 rounded-xl bg-amber-600/20 text-amber-400 flex items-center justify-center shrink-0">
               <Bookmark className="w-4 h-4" />
             </div>
           </div>
-          <p className="text-3xl font-extrabold text-white">{savedCount}</p>
+          <p className="text-2xl sm:text-3xl font-extrabold text-white">{savedCount}</p>
           <p className="text-xs text-gray-400 mt-1">{ov.savedSub}</p>
         </div>
 
-        <div className="p-5 rounded-2xl bg-[#0c0716] border border-purple-900/40">
-          <div className="flex items-center justify-between mb-3">
+        <div className="p-5 rounded-2xl bg-[#0c0716] border border-purple-900/40 min-w-0">
+          <div className="flex items-center justify-between gap-2 mb-3">
             <span className="text-xs font-semibold text-gray-400 uppercase tracking-wider">
               {ov.matchesTitle}
             </span>
-            <div className="w-8 h-8 rounded-xl bg-emerald-600/20 text-emerald-400 flex items-center justify-center">
+            <div className="w-8 h-8 rounded-xl bg-emerald-600/20 text-emerald-400 flex items-center justify-center shrink-0">
               <Target className="w-4 h-4" />
             </div>
           </div>
-          <p className="text-3xl font-extrabold text-white">{matchesCount}</p>
+          <p className="text-2xl sm:text-3xl font-extrabold text-white">{matchesCount}</p>
           <p className="text-xs text-gray-400 mt-1">{ov.matchesSub}</p>
         </div>
       </div>
 
       {/* Ações Rápidas */}
-      <div className="p-6 rounded-2xl bg-[#0c0716] border border-purple-900/40 space-y-4">
+      <div className="p-4 sm:p-6 rounded-2xl bg-[#0c0716] border border-purple-900/40 space-y-4 min-w-0">
         <h2 className="text-base font-bold text-white">{ov.quickActionsTitle}</h2>
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
           <Link
             href="/dashboard/candidate/profile"
-            className="p-4 rounded-xl bg-white/5 hover:bg-white/10 border border-purple-500/20 text-xs font-semibold text-white flex items-center justify-between transition"
+            className="p-4 rounded-xl bg-white/5 hover:bg-white/10 border border-purple-500/20 text-xs font-semibold text-white flex items-center justify-between gap-2 transition min-w-0"
           >
-            <span>{ov.profileAction}</span>
-            <ArrowRight className="w-4 h-4 text-purple-400" />
+            <span className="truncate">{ov.profileAction}</span>
+            <ArrowRight className="w-4 h-4 text-purple-400 shrink-0" />
           </Link>
           <Link
             href="/dashboard/candidate/opportunities"
-            className="p-4 rounded-xl bg-white/5 hover:bg-white/10 border border-purple-500/20 text-xs font-semibold text-white flex items-center justify-between transition"
+            className="p-4 rounded-xl bg-white/5 hover:bg-white/10 border border-purple-500/20 text-xs font-semibold text-white flex items-center justify-between gap-2 transition min-w-0"
           >
-            <span>{ov.opportunitiesAction}</span>
-            <ArrowRight className="w-4 h-4 text-purple-400" />
+            <span className="truncate">{ov.opportunitiesAction}</span>
+            <ArrowRight className="w-4 h-4 text-purple-400 shrink-0" />
           </Link>
           <Link
             href="/dashboard/candidate/matching"
-            className="p-4 rounded-xl bg-white/5 hover:bg-white/10 border border-purple-500/20 text-xs font-semibold text-white flex items-center justify-between transition"
+            className="p-4 rounded-xl bg-white/5 hover:bg-white/10 border border-purple-500/20 text-xs font-semibold text-white flex items-center justify-between gap-2 transition min-w-0"
           >
-            <span>{ov.matchingAction}</span>
-            <ArrowRight className="w-4 h-4 text-purple-400" />
+            <span className="truncate">{ov.matchingAction}</span>
+            <ArrowRight className="w-4 h-4 text-purple-400 shrink-0" />
           </Link>
           <Link
             href="/dashboard/candidate/ai-assistant"
-            className="p-4 rounded-xl bg-purple-950/40 hover:bg-purple-950/60 border border-purple-500/30 text-xs font-semibold text-purple-200 flex items-center justify-between transition"
+            className="p-4 rounded-xl bg-purple-950/40 hover:bg-purple-950/60 border border-purple-500/30 text-xs font-semibold text-purple-200 flex items-center justify-between gap-2 transition min-w-0"
           >
-            <span className="flex items-center gap-2">
-              <Sparkles className="w-4 h-4 text-fuchsia-400" />
-              <span>{ov.aiAction}</span>
+            <span className="flex items-center gap-2 min-w-0">
+              <Sparkles className="w-4 h-4 text-fuchsia-400 shrink-0" />
+              <span className="truncate">{ov.aiAction}</span>
             </span>
-            <ArrowRight className="w-4 h-4 text-purple-400" />
+            <ArrowRight className="w-4 h-4 text-purple-400 shrink-0" />
           </Link>
         </div>
 

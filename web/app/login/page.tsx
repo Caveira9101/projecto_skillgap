@@ -231,11 +231,11 @@ function LoginFormContent() {
   return (
     <div
       dir={isRtl ? 'rtl' : 'ltr'}
-      className="min-h-screen bg-[#05020a] text-white flex flex-col font-sans"
+      className="min-h-screen bg-[#05020a] text-white flex flex-col overflow-x-hidden font-sans"
     >
-      <header className="w-full max-w-7xl mx-auto px-6 py-5 flex items-center justify-between gap-4">
-        <Link href={`/?lang=${lang}`} className="flex items-center gap-3">
-          <div className="w-9 h-9 rounded-xl bg-purple-950/40 border border-purple-500/40 flex items-center justify-center p-1">
+      <header className="w-full max-w-7xl mx-auto px-4 sm:px-6 py-4 sm:py-5 flex items-center justify-between gap-2">
+        <Link href={`/?lang=${lang}`} className="flex items-center gap-2 sm:gap-3 shrink-0">
+          <div className="w-9 h-9 rounded-xl bg-purple-950/40 border border-purple-500/40 flex items-center justify-center p-1 shrink-0">
             <Image
               src="/images/logo-icon.png"
               alt="SkillGap Logo"
@@ -244,14 +244,14 @@ function LoginFormContent() {
               className="w-full h-full object-contain"
             />
           </div>
-          <span className="text-lg font-extrabold tracking-wider bg-gradient-to-r from-purple-400 via-indigo-300 to-purple-500 bg-clip-text text-transparent">
+          <span className="text-base sm:text-lg font-extrabold tracking-wider whitespace-nowrap bg-gradient-to-r from-purple-400 via-indigo-300 to-purple-500 bg-clip-text text-transparent">
             SKILLGAP
           </span>
         </Link>
 
-        <div className="flex items-center gap-3">
-          <div className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-[#0e081a] border border-purple-500/25">
-            <Globe className="w-3.5 h-3.5 text-purple-400" />
+        <div className="flex items-center gap-1.5 sm:gap-3 shrink-0">
+          <div className="flex items-center gap-1 px-2 sm:px-2.5 py-1.5 rounded-xl bg-[#0e081a] border border-purple-500/25 shrink-0">
+            <Globe className="w-3.5 h-3.5 text-purple-400 shrink-0" />
             <select
               aria-label="Language"
               value={lang}
@@ -268,27 +268,27 @@ function LoginFormContent() {
 
           <Link
             href={`/login?lang=${lang}`}
-            className="text-xs font-semibold text-purple-300 hover:text-white px-2.5 py-1.5"
+            className="text-xs font-semibold text-purple-300 hover:text-white px-2 sm:px-2.5 py-1.5 whitespace-nowrap shrink-0"
           >
             {copy.signInNav}
           </Link>
 
           <Link
             href={`/get-started?lang=${lang}`}
-            className="px-4 py-2 rounded-xl bg-[#6d28d9] hover:bg-[#7c3aed] text-xs font-bold text-white transition"
+            className="px-3 sm:px-4 py-2 rounded-xl bg-[#6d28d9] hover:bg-[#7c3aed] text-xs font-bold text-white whitespace-nowrap shrink-0 transition"
           >
             {copy.getStartedNav}
           </Link>
         </div>
       </header>
 
-      <main className="flex-1 flex items-center justify-center px-4 py-10">
-        <div className="w-full max-w-md rounded-2xl bg-[#0b0614] border border-purple-500/30 shadow-[0_0_50px_-15px_rgba(124,58,237,0.45)] p-7 space-y-6">
+      <main className="flex-1 flex items-center justify-center px-4 py-8 sm:py-10">
+        <div className="w-full max-w-md rounded-2xl bg-[#0b0614] border border-purple-500/30 shadow-[0_0_50px_-15px_rgba(124,58,237,0.45)] p-5 sm:p-7 space-y-6">
           <div className="text-center space-y-2">
             <span className="inline-block px-3 py-1 rounded-full bg-[#1a0d33] border border-purple-500/35 text-[10px] font-bold tracking-widest text-purple-300 uppercase">
               {copy.badge}
             </span>
-            <h1 className="text-2xl font-extrabold text-white">{copy.title}</h1>
+            <h1 className="text-xl sm:text-2xl font-extrabold text-white">{copy.title}</h1>
             <p className="text-xs text-gray-400">{copy.subtitle}</p>
           </div>
 
@@ -347,7 +347,7 @@ function LoginFormContent() {
 
             {resentNotice && (
               <p className="inline-flex items-center gap-1.5 text-emerald-300 font-semibold">
-                <CheckCircle2 className="w-4 h-4" />
+                <CheckCircle2 className="w-4 h-4 shrink-0" />
                 <span>{copy.resentSuccess}</span>
               </p>
             )}

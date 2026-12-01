@@ -48,7 +48,7 @@ export default function LandingPage() {
   return (
     <div
       dir={isRtl ? 'rtl' : 'ltr'}
-      className="min-h-screen flex flex-col justify-between relative overflow-hidden font-sans bg-black text-white"
+      className="min-h-screen flex flex-col justify-between relative overflow-x-hidden font-sans bg-black text-white"
     >
       {/* Fundo 3D (Globo) */}
       <div className="absolute inset-0 z-0 pointer-events-none opacity-80">
@@ -56,10 +56,10 @@ export default function LandingPage() {
       </div>
 
       {/* Header / Navbar */}
-      <header className="w-full flex items-center justify-between px-8 py-6 z-20 relative">
-        <div className="flex items-center gap-3">
+      <header className="w-full flex items-center justify-between gap-2 px-4 sm:px-8 py-4 sm:py-6 z-20 relative">
+        <div className="flex items-center gap-2 sm:gap-3 min-w-0 shrink-0">
           {/* Logotipo Original da SkillGap */}
-          <div className="relative w-10 h-10 flex items-center justify-center rounded-xl bg-purple-950/40 border border-purple-500/40 shadow-lg shadow-purple-900/50 p-1">
+          <div className="relative w-9 h-9 sm:w-10 sm:h-10 shrink-0 flex items-center justify-center rounded-xl bg-purple-950/40 border border-purple-500/40 shadow-lg shadow-purple-900/50 p-1">
             <Image
               src="/images/logo-icon.png"
               alt="Logotipo SkillGap"
@@ -71,21 +71,22 @@ export default function LandingPage() {
           </div>
 
           {/* Nome da Plataforma */}
-          <span className="font-extrabold tracking-wider text-lg bg-gradient-to-r from-purple-400 via-indigo-300 to-purple-500 bg-clip-text text-transparent">
+          <span className="font-extrabold tracking-wider text-sm sm:text-lg whitespace-nowrap bg-gradient-to-r from-purple-400 via-indigo-300 to-purple-500 bg-clip-text text-transparent">
             SKILLGAP
           </span>
         </div>
 
         {/* Menu Direito: Seletor de Idiomas + Botões de Acesso */}
-        <div className="flex items-center gap-3">
+        <div className="flex items-center gap-1.5 sm:gap-3 shrink-0">
           {/* Seletor de Idioma */}
-          <div className="relative">
+          <div className="relative shrink-0">
             <button
               type="button"
               onClick={() => setDropdownOpen(!dropdownOpen)}
-              className="flex items-center gap-2 border px-3 py-1.5 rounded-lg text-sm transition cursor-pointer bg-neutral-900/80 border-neutral-700 text-white hover:border-purple-500"
+              className="flex items-center gap-1.5 border px-2.5 sm:px-3 py-1.5 rounded-lg text-xs sm:text-sm whitespace-nowrap transition cursor-pointer bg-neutral-900/80 border-neutral-700 text-white hover:border-purple-500"
             >
-              <span>🌐 {lang.toUpperCase()}</span>
+              <span>🌐</span>
+              <span>{lang.toUpperCase()}</span>
             </button>
 
             {dropdownOpen && (
@@ -120,7 +121,7 @@ export default function LandingPage() {
           {/* Botão de Iniciar Sessão */}
           <Link
             href={`/login?lang=${lang}`}
-            className="text-sm font-medium transition px-3 py-2 text-gray-300 hover:text-white"
+            className="text-xs sm:text-sm font-medium whitespace-nowrap shrink-0 transition px-2 sm:px-3 py-2 text-gray-300 hover:text-white"
           >
             {authText.signIn}
           </Link>
@@ -128,7 +129,7 @@ export default function LandingPage() {
           {/* Botão de Registo */}
           <Link
             href={`/get-started?lang=${lang}`}
-            className="bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-500 hover:to-indigo-500 text-white text-sm font-medium px-4 py-2 rounded-lg shadow-lg shadow-purple-600/30 transition"
+            className="bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-500 hover:to-indigo-500 text-white text-xs sm:text-sm font-medium whitespace-nowrap shrink-0 px-3 sm:px-4 py-2 rounded-lg shadow-lg shadow-purple-600/30 transition"
           >
             {authText.getStarted}
           </Link>
@@ -136,30 +137,30 @@ export default function LandingPage() {
       </header>
 
       {/* Hero Section */}
-      <main className="flex-1 flex flex-col items-center justify-center text-center px-4 relative z-10 -mt-10">
-        <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full border text-xs font-medium mb-8 backdrop-blur-md bg-purple-950/40 border-purple-500/30 text-purple-300">
-          <span className="w-2 h-2 rounded-full bg-purple-500 animate-pulse"></span>
-          {t('badge', 'AI-Driven Global Talent Ecosystem')}
+      <main className="flex-1 flex flex-col items-center justify-center text-center px-4 py-8 relative z-10 sm:-mt-10">
+        <div className="inline-flex items-center gap-2 px-3.5 sm:px-4 py-1.5 rounded-full border text-[11px] sm:text-xs font-medium mb-6 sm:mb-8 backdrop-blur-md bg-purple-950/40 border-purple-500/30 text-purple-300">
+          <span className="w-2 h-2 rounded-full bg-purple-500 animate-pulse shrink-0"></span>
+          <span>{t('badge', 'AI-Driven Global Talent Ecosystem')}</span>
         </div>
 
-        <h1 className="text-4xl md:text-6xl lg:text-7xl font-extrabold tracking-tight max-w-5xl leading-tight mb-4">
+        <h1 className="text-3xl sm:text-5xl md:text-6xl lg:text-7xl font-extrabold tracking-tight max-w-5xl leading-tight mb-4">
           {t('titleLine1', 'Cross-border talent &')} <br />
           <span className="bg-gradient-to-r from-purple-600 via-purple-500 to-indigo-600 bg-clip-text text-transparent">
             {t('titleLine2', 'precision matching')}
           </span>
         </h1>
 
-        <p className="text-base md:text-lg max-w-2xl mb-10 font-normal text-gray-400">
+        <p className="text-sm sm:text-base md:text-lg max-w-2xl mb-8 sm:mb-10 px-2 font-normal text-gray-400">
           {t(
             'subtitle',
             'Connecting global talent with the right opportunities through intelligent matching.'
           )}
         </p>
 
-        <div className="flex items-center justify-center w-full">
+        <div className="flex items-center justify-center w-full max-w-xs sm:max-w-none">
           <Link
             href={`/get-started?lang=${lang}`}
-            className="w-full sm:w-auto bg-gradient-to-r from-purple-600 to-indigo-600 hover:opacity-95 text-white font-semibold px-10 py-3.5 rounded-xl shadow-lg shadow-purple-600/40 transition text-center"
+            className="w-full sm:w-auto bg-gradient-to-r from-purple-600 to-indigo-600 hover:opacity-95 text-white font-semibold px-8 sm:px-10 py-3.5 rounded-xl shadow-lg shadow-purple-600/40 transition text-center whitespace-nowrap"
           >
             {authText.joinUs}
           </Link>
@@ -167,7 +168,7 @@ export default function LandingPage() {
       </main>
 
       {/* Footer */}
-      <footer className="w-full text-center py-6 text-xs border-t z-10 relative text-neutral-500 border-neutral-900">
+      <footer className="w-full text-center py-5 sm:py-6 px-4 text-xs border-t z-10 relative text-neutral-500 border-neutral-900">
         {t('footer', '© 2026 SkillGap. All rights reserved. Global AI Recruitment Platform.')}
       </footer>
     </div>

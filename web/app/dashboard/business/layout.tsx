@@ -334,7 +334,7 @@ export default function BusinessDashboardLayout({ children }: { children: React.
     >
       <div
         dir={isRtl ? 'rtl' : 'ltr'}
-        className="min-h-screen bg-[#05020a] text-white flex font-sans selection:bg-purple-600 selection:text-white"
+        className="min-h-screen bg-[#05020a] text-white flex overflow-x-hidden font-sans selection:bg-purple-600 selection:text-white"
       >
         {mobileMenuOpen && (
           <div
@@ -346,7 +346,7 @@ export default function BusinessDashboardLayout({ children }: { children: React.
         <aside
           className={`fixed lg:static inset-y-0 ${
             isRtl ? 'right-0' : 'left-0'
-          } z-50 w-64 bg-[#07030e] border-white/[0.06] ${
+          } z-50 w-64 max-w-[82vw] bg-[#07030e] border-white/[0.06] ${
             isRtl ? 'border-l' : 'border-r'
           } flex flex-col justify-between transition-transform duration-300 ease-in-out ${
             mobileMenuOpen
@@ -369,14 +369,14 @@ export default function BusinessDashboardLayout({ children }: { children: React.
                     className="w-full h-full object-contain"
                   />
                 </div>
-                <span className="text-lg font-extrabold tracking-wider bg-gradient-to-r from-purple-400 via-indigo-300 to-purple-500 bg-clip-text text-transparent">
+                <span className="text-lg font-extrabold tracking-wider whitespace-nowrap bg-gradient-to-r from-purple-400 via-indigo-300 to-purple-500 bg-clip-text text-transparent">
                   SKILLGAP
                 </span>
               </Link>
 
               <button
                 onClick={() => setMobileMenuOpen(false)}
-                className="lg:hidden text-gray-400 hover:text-white"
+                className="lg:hidden p-1.5 rounded-lg text-gray-400 hover:text-white shrink-0"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -466,11 +466,11 @@ export default function BusinessDashboardLayout({ children }: { children: React.
 
         <div className="flex-1 flex flex-col min-w-0 bg-[#05020a]">
           {/* Topo esquerdo com o logotipo da empresa + topo direito com idioma e notificações */}
-          <header className="px-6 py-4 flex items-center justify-between gap-4">
-            <div className="flex items-center gap-3 min-w-0">
+          <header className="px-4 sm:px-6 py-4 flex items-center justify-between gap-2 sm:gap-4">
+            <div className="flex items-center gap-2 sm:gap-3 min-w-0">
               <button
                 onClick={() => setMobileMenuOpen(true)}
-                className="lg:hidden p-2 rounded-lg bg-white/5 text-gray-300 hover:text-white"
+                className="lg:hidden p-2 rounded-lg bg-white/5 text-gray-300 hover:text-white shrink-0"
               >
                 <Menu className="w-5 h-5" />
               </button>
@@ -478,7 +478,7 @@ export default function BusinessDashboardLayout({ children }: { children: React.
               {companyLogoUrl && (
                 <Link
                   href="/dashboard/business/company-profile"
-                  className="flex items-center gap-2.5 px-2.5 py-1.5 rounded-xl bg-[#0d0718] border border-purple-500/30 hover:border-purple-400 transition min-w-0"
+                  className="flex items-center gap-2 px-2.5 py-1.5 rounded-xl bg-[#0d0718] border border-purple-500/30 hover:border-purple-400 transition min-w-0"
                 >
                   <img
                     src={companyLogoUrl}
@@ -486,7 +486,7 @@ export default function BusinessDashboardLayout({ children }: { children: React.
                     className="w-7 h-7 rounded-lg object-contain bg-white/5 shrink-0"
                   />
                   {companyName && (
-                    <span className="text-xs font-bold text-white truncate max-w-[180px]">
+                    <span className="text-xs font-bold text-white truncate max-w-[110px] sm:max-w-[180px]">
                       {companyName}
                     </span>
                   )}
@@ -494,9 +494,9 @@ export default function BusinessDashboardLayout({ children }: { children: React.
               )}
             </div>
 
-            <div className={`flex items-center gap-3 ${isRtl ? 'mr-auto' : 'ml-auto'}`}>
-              <div className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-[#0e081a] border border-purple-500/25">
-                <Globe className="w-3.5 h-3.5 text-purple-400" />
+            <div className={`flex items-center gap-2 sm:gap-3 shrink-0 ${isRtl ? 'mr-auto' : 'ml-auto'}`}>
+              <div className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-[#0e081a] border border-purple-500/25 shrink-0">
+                <Globe className="w-3.5 h-3.5 text-purple-400 shrink-0" />
                 <select
                   aria-label="Language"
                   value={lang}
@@ -514,14 +514,14 @@ export default function BusinessDashboardLayout({ children }: { children: React.
               <button
                 type="button"
                 aria-label="Notifications"
-                className="p-2 rounded-xl text-gray-400 hover:text-white hover:bg-white/[0.04] transition cursor-pointer"
+                className="p-2 rounded-xl text-gray-400 hover:text-white hover:bg-white/[0.04] transition shrink-0 cursor-pointer"
               >
                 <Bell className="w-4 h-4" />
               </button>
             </div>
           </header>
 
-          <main className="flex-1 px-6 pb-8 flex flex-col">{children}</main>
+          <main className="flex-1 px-4 sm:px-6 pb-8 flex flex-col min-w-0">{children}</main>
         </div>
       </div>
     </BusinessDashboardContext.Provider>

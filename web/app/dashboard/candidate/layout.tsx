@@ -654,7 +654,7 @@ export default function CandidateDashboardLayout({
       <div
         dir={isRtl ? 'rtl' : 'ltr'}
         lang={lang}
-        className="min-h-screen bg-[#07030e] text-white flex font-sans selection:bg-purple-600 selection:text-white"
+        className="min-h-screen bg-[#07030e] text-white flex overflow-x-hidden font-sans selection:bg-purple-600 selection:text-white"
       >
         {mobileMenuOpen && (
           <div
@@ -664,7 +664,7 @@ export default function CandidateDashboardLayout({
         )}
 
         <aside
-          className={`fixed lg:static inset-y-0 ${isRtl ? 'right-0 border-l' : 'left-0 border-r'} z-50 w-72 bg-[#0c0716] border-purple-900/30 flex flex-col transition-transform duration-300 ease-in-out ${
+          className={`fixed lg:static inset-y-0 ${isRtl ? 'right-0 border-l' : 'left-0 border-r'} z-50 w-72 max-w-[85vw] bg-[#0c0716] border-purple-900/30 flex flex-col transition-transform duration-300 ease-in-out ${
             mobileMenuOpen
               ? 'translate-x-0'
               : isRtl
@@ -672,8 +672,8 @@ export default function CandidateDashboardLayout({
               : '-translate-x-full lg:translate-x-0'
           }`}
         >
-          <div className="p-6 border-b border-purple-900/30 flex items-center justify-between">
-            <Link href={`/?lang=${lang}`} className="flex items-center gap-3">
+          <div className="p-5 sm:p-6 border-b border-purple-900/30 flex items-center justify-between gap-2">
+            <Link href={`/?lang=${lang}`} className="flex items-center gap-3 min-w-0">
               <div className="relative w-10 h-10 flex-shrink-0 flex items-center justify-center rounded-xl bg-purple-950/40 border border-purple-500/40 shadow-lg shadow-purple-900/50 p-1">
                 <Image
                   src="/images/logo-icon.png"
@@ -684,18 +684,18 @@ export default function CandidateDashboardLayout({
                   className="w-full h-full object-contain"
                 />
               </div>
-              <div>
-                <span className="text-lg font-extrabold tracking-wider block leading-none bg-gradient-to-r from-purple-400 via-indigo-300 to-purple-500 bg-clip-text text-transparent">
+              <div className="min-w-0">
+                <span className="text-lg font-extrabold tracking-wider block leading-none whitespace-nowrap bg-gradient-to-r from-purple-400 via-indigo-300 to-purple-500 bg-clip-text text-transparent">
                   SKILLGAP
                 </span>
-                <span className="text-[10px] font-semibold tracking-widest text-purple-400 uppercase mt-1 block">
+                <span className="text-[10px] font-semibold tracking-widest text-purple-400 uppercase mt-1 block truncate">
                   {t.roleBadge}
                 </span>
               </div>
             </Link>
             <button
               onClick={() => setMobileMenuOpen(false)}
-              className="lg:hidden text-gray-400 hover:text-white"
+              className="lg:hidden p-1.5 rounded-lg text-gray-400 hover:text-white shrink-0"
             >
               <X className="w-5 h-5" />
             </button>
@@ -723,9 +723,9 @@ export default function CandidateDashboardLayout({
                           : 'text-gray-400 hover:bg-white/5 hover:text-gray-200'
                       }`}
                     >
-                      <div className="flex items-center gap-3">
+                      <div className="flex items-center gap-3 min-w-0">
                         <Icon
-                          className={`w-4 h-4 ${
+                          className={`w-4 h-4 shrink-0 ${
                             active
                               ? 'text-purple-400'
                               : item.highlight
@@ -733,10 +733,10 @@ export default function CandidateDashboardLayout({
                               : 'text-gray-500'
                           }`}
                         />
-                        <span>{item.label}</span>
+                        <span className="truncate">{item.label}</span>
                       </div>
                       {item.badge && (
-                        <span className="px-2 py-0.5 text-[10px] font-bold rounded-full bg-purple-600 text-white">
+                        <span className="px-2 py-0.5 text-[10px] font-bold rounded-full bg-purple-600 text-white shrink-0">
                           {item.badge}
                         </span>
                       )}
@@ -765,8 +765,8 @@ export default function CandidateDashboardLayout({
                           : 'text-gray-400 hover:bg-white/5 hover:text-gray-200'
                       }`}
                     >
-                      <Icon className={`w-4 h-4 ${active ? 'text-purple-400' : 'text-gray-500'}`} />
-                      <span>{item.label}</span>
+                      <Icon className={`w-4 h-4 shrink-0 ${active ? 'text-purple-400' : 'text-gray-500'}`} />
+                      <span className="truncate">{item.label}</span>
                     </Link>
                   );
                 })}
@@ -778,8 +778,8 @@ export default function CandidateDashboardLayout({
                   }}
                   className="w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium text-red-400/80 hover:bg-red-950/30 hover:text-red-300 transition-all cursor-pointer"
                 >
-                  <LogOut className="w-4 h-4" />
-                  <span>{t.nav.logout}</span>
+                  <LogOut className="w-4 h-4 shrink-0" />
+                  <span className="truncate">{t.nav.logout}</span>
                 </button>
               </nav>
             </div>
@@ -791,7 +791,7 @@ export default function CandidateDashboardLayout({
                 <span className="text-[10px] font-bold tracking-wider text-purple-300 uppercase">
                   {t.planCard.label}
                 </span>
-                <ShieldCheck className="w-4 h-4 text-emerald-400" />
+                <ShieldCheck className="w-4 h-4 text-emerald-400 shrink-0" />
               </div>
               <p className="text-xs font-semibold text-emerald-400">
                 {planSummaryText}
@@ -819,11 +819,11 @@ export default function CandidateDashboardLayout({
         </aside>
 
         <div className="flex-1 flex flex-col min-w-0">
-          <header className="sticky top-0 z-30 bg-[#07030e]/85 backdrop-blur-md border-b border-purple-900/30 px-6 py-4 flex items-center justify-between gap-4">
-            <div className="flex items-center gap-4">
+          <header className="sticky top-0 z-30 bg-[#07030e]/85 backdrop-blur-md border-b border-purple-900/30 px-4 sm:px-6 py-3.5 sm:py-4 flex items-center justify-between gap-2 sm:gap-4">
+            <div className="flex items-center gap-2.5 sm:gap-4 min-w-0">
               <button
                 onClick={() => setMobileMenuOpen(true)}
-                className="lg:hidden p-2 rounded-lg bg-white/5 text-gray-300 hover:text-white"
+                className="lg:hidden p-2 rounded-lg bg-white/5 text-gray-300 hover:text-white shrink-0"
               >
                 <Menu className="w-5 h-5" />
               </button>
@@ -832,16 +832,16 @@ export default function CandidateDashboardLayout({
                 <img
                   src={candidate.avatarUrl}
                   alt={candidate.fullName}
-                  className="w-9 h-9 rounded-full object-cover border border-purple-500/40"
+                  className="w-9 h-9 rounded-full object-cover border border-purple-500/40 shrink-0"
                 />
               ) : (
-                <div className="w-9 h-9 rounded-full bg-purple-950 border border-purple-500/30 flex items-center justify-center text-purple-300">
+                <div className="w-9 h-9 rounded-full bg-purple-950 border border-purple-500/30 flex items-center justify-center text-purple-300 shrink-0">
                   <User className="w-4 h-4" />
                 </div>
               )}
 
-              <div>
-                <p className="text-sm font-semibold text-white">
+              <div className="min-w-0">
+                <p className="text-xs sm:text-sm font-semibold text-white truncate">
                   {t.greeting}
                   {candidate?.fullName ? (
                     <>
@@ -851,15 +851,15 @@ export default function CandidateDashboardLayout({
                     '!'
                   )}
                 </p>
-                <p className="text-xs text-gray-400 hidden sm:block">
+                <p className="text-xs text-gray-400 hidden sm:block truncate">
                   {t.greetingSub}
                 </p>
               </div>
             </div>
 
-            <div className="flex items-center gap-3">
-              <div className="flex items-center gap-1.5 bg-white/5 border border-purple-500/20 rounded-xl px-2.5 py-1.5">
-                <Globe className="w-3.5 h-3.5 text-purple-400" />
+            <div className="flex items-center gap-2 sm:gap-3 shrink-0">
+              <div className="flex items-center gap-1.5 bg-white/5 border border-purple-500/20 rounded-xl px-2 sm:px-2.5 py-1.5 shrink-0">
+                <Globe className="w-3.5 h-3.5 text-purple-400 shrink-0" />
                 <select
                   value={lang}
                   onChange={(e) => setLang(e.target.value)}
@@ -875,7 +875,7 @@ export default function CandidateDashboardLayout({
 
               <Link
                 href="/dashboard/candidate/messages"
-                className="relative p-2 rounded-xl bg-white/5 border border-purple-500/20 text-gray-300 hover:text-white hover:border-purple-500/40 transition"
+                className="relative p-2 rounded-xl bg-white/5 border border-purple-500/20 text-gray-300 hover:text-white hover:border-purple-500/40 shrink-0 transition"
               >
                 <Bell className="w-4 h-4" />
                 {candidate && candidate.unreadNotifications > 0 && (
@@ -885,7 +885,7 @@ export default function CandidateDashboardLayout({
             </div>
           </header>
 
-          <main className="flex-1 p-6 max-w-7xl w-full mx-auto">
+          <main className="flex-1 p-4 sm:p-6 max-w-7xl w-full mx-auto min-w-0">
             {children}
           </main>
         </div>

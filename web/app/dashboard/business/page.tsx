@@ -1009,29 +1009,29 @@ export default function BusinessFindTalentPage() {
   ];
 
   return (
-    <div dir={isRtl ? 'rtl' : 'ltr'} className="flex-1 flex flex-col items-center relative">
+    <div dir={isRtl ? 'rtl' : 'ltr'} className="flex-1 flex flex-col items-center relative min-w-0 w-full">
       <div
-        className="w-full max-w-4xl flex flex-col items-center text-center py-4"
+        className="w-full max-w-4xl flex flex-col items-center text-center py-3 sm:py-4 min-w-0"
         style={{
           backgroundImage:
             'radial-gradient(circle at 50% 35%, rgba(124, 58, 237, 0.14) 0%, rgba(124, 58, 237, 0.03) 45%, transparent 72%)'
         }}
       >
-        <div className="inline-flex items-center px-3.5 py-1 rounded-full bg-[#1a0d33] border border-purple-500/35 text-[10px] font-semibold tracking-widest text-purple-300 uppercase mb-5">
+        <div className="inline-flex items-center px-3.5 py-1 rounded-full bg-[#1a0d33] border border-purple-500/35 text-[10px] font-semibold tracking-widest text-purple-300 uppercase mb-4 sm:mb-5">
           {page.pill}
         </div>
 
-        <h1 className="text-3xl sm:text-5xl font-extrabold tracking-tight text-white leading-tight">
+        <h1 className="text-2xl sm:text-5xl font-extrabold tracking-tight text-white leading-tight px-1">
           {page.titlePrefix} <span className="text-[#9353ff]">{page.titleHighlight}</span>
         </h1>
 
-        <p className="text-xs sm:text-sm text-gray-400 max-w-xl mt-3 leading-relaxed">
+        <p className="text-xs sm:text-sm text-gray-400 max-w-xl mt-3 px-1 leading-relaxed">
           {page.subtitle}
         </p>
 
         {/* Bloco 1: Search for a specific job + Industry Directory (sem números, ordem alfabética por idioma) */}
-        <div className="w-full max-w-3xl mt-6 text-left">
-          <div className="rounded-2xl bg-[#0b0614]/95 border border-purple-500/25 px-4 py-3 space-y-3">
+        <div className="w-full max-w-3xl mt-5 sm:mt-6 text-left min-w-0">
+          <div className="rounded-2xl bg-[#0b0614]/95 border border-purple-500/25 px-3.5 sm:px-4 py-3 space-y-3">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
               <div className="flex items-center gap-2.5 min-w-0">
                 <Briefcase className="w-4 h-4 text-purple-400 shrink-0" />
@@ -1040,7 +1040,7 @@ export default function BusinessFindTalentPage() {
                 </span>
               </div>
 
-              <div className="relative sm:w-72 shrink-0">
+              <div className="relative w-full sm:w-72 shrink-0">
                 <select
                   value={selectedJobId}
                   onChange={(e) => setSelectedJobId(e.target.value)}
@@ -1068,7 +1068,7 @@ export default function BusinessFindTalentPage() {
                 </span>
               </div>
 
-              <div className="relative sm:w-72 shrink-0">
+              <div className="relative w-full sm:w-72 shrink-0">
                 <button
                   type="button"
                   onClick={() => setIndustryPickerOpen((prev) => !prev)}
@@ -1150,13 +1150,13 @@ export default function BusinessFindTalentPage() {
                   value={customIndustry}
                   onChange={(e) => setCustomIndustry(e.target.value)}
                   placeholder={copy.otherIndustryPlaceholder}
-                  className="flex-1 bg-white/5 border border-purple-500/30 rounded-xl px-3.5 py-2 text-xs text-white placeholder-gray-500 focus:outline-none focus:border-purple-400"
+                  className="flex-1 min-w-0 bg-white/5 border border-purple-500/30 rounded-xl px-3.5 py-2 text-xs text-white placeholder-gray-500 focus:outline-none focus:border-purple-400"
                 />
                 {customIndustry && (
                   <button
                     type="button"
                     onClick={() => setCustomIndustry('')}
-                    className="p-2 rounded-lg bg-white/5 text-gray-400 hover:text-white cursor-pointer"
+                    className="p-2 rounded-lg bg-white/5 text-gray-400 hover:text-white shrink-0 cursor-pointer"
                   >
                     <X className="w-3.5 h-3.5" />
                   </button>
@@ -1167,8 +1167,8 @@ export default function BusinessFindTalentPage() {
         </div>
 
         {/* Bloco 2: Caixa de pesquisa + "+ Add requirements" com os filtros manuais dentro */}
-        <form onSubmit={handleSearch} className="w-full max-w-3xl mt-4 text-left">
-          <div className="rounded-2xl bg-[#0d0718]/95 border border-purple-500/45 shadow-[0_0_45px_-12px_rgba(124,58,237,0.45)] p-5">
+        <form onSubmit={handleSearch} className="w-full max-w-3xl mt-4 text-left min-w-0">
+          <div className="rounded-2xl bg-[#0d0718]/95 border border-purple-500/45 shadow-[0_0_45px_-12px_rgba(124,58,237,0.45)] p-4 sm:p-5">
             <textarea
               rows={3}
               value={prompt}
@@ -1180,7 +1180,7 @@ export default function BusinessFindTalentPage() {
 
             {/* Painel de requisitos manuais dentro de "+ Add requirements" */}
             {requirementsOpen && (
-              <div className="mb-4 p-4 rounded-xl bg-[#0b0614] border border-purple-500/30 space-y-3">
+              <div className="mb-4 p-3.5 sm:p-4 rounded-xl bg-[#0b0614] border border-purple-500/30 space-y-3">
                 <div className="flex items-center justify-between gap-2">
                   <span className="text-xs font-semibold text-purple-200">
                     {page.orFilters || 'Manual Requirements'}
@@ -1215,7 +1215,7 @@ export default function BusinessFindTalentPage() {
                             : 'bg-[#120922] border-purple-900/50 text-gray-200 hover:border-purple-500/50'
                         }`}
                       >
-                        <Icon className="w-3.5 h-3.5 text-purple-300/80" />
+                        <Icon className="w-3.5 h-3.5 text-purple-300/80 shrink-0" />
                         <span>{label}</span>
                         {hasValue && (
                           <span className="w-1.5 h-1.5 rounded-full bg-purple-400" />
@@ -1235,7 +1235,7 @@ export default function BusinessFindTalentPage() {
                     return (
                       <div
                         key={label}
-                        className="flex items-center gap-2 px-3 py-2 rounded-xl bg-[#130a24] border border-purple-500/25 focus-within:border-purple-400"
+                        className="flex items-center gap-2 px-3 py-2 rounded-xl bg-[#130a24] border border-purple-500/25 focus-within:border-purple-400 min-w-0"
                       >
                         <Icon className="w-3.5 h-3.5 text-purple-400 shrink-0" />
                         <input
@@ -1248,7 +1248,7 @@ export default function BusinessFindTalentPage() {
                             }))
                           }
                           placeholder={`${label}...`}
-                          className="w-full bg-transparent text-xs text-white placeholder-gray-500 focus:outline-none"
+                          className="w-full min-w-0 bg-transparent text-xs text-white placeholder-gray-500 focus:outline-none"
                         />
                         {val && (
                           <button
@@ -1260,7 +1260,7 @@ export default function BusinessFindTalentPage() {
                                 return next;
                               })
                             }
-                            className="text-gray-400 hover:text-white cursor-pointer"
+                            className="text-gray-400 hover:text-white shrink-0 cursor-pointer"
                           >
                             <X className="w-3 h-3" />
                           </button>
@@ -1276,9 +1276,9 @@ export default function BusinessFindTalentPage() {
               <button
                 type="button"
                 onClick={() => setRequirementsOpen((prev) => !prev)}
-                className="inline-flex items-center gap-2 text-xs font-medium text-gray-300 hover:text-white transition cursor-pointer"
+                className="inline-flex items-center gap-2 text-xs font-medium text-gray-300 hover:text-white whitespace-nowrap transition cursor-pointer"
               >
-                <Plus className="w-3.5 h-3.5 text-purple-400" />
+                <Plus className="w-3.5 h-3.5 text-purple-400 shrink-0" />
                 <span>{page.addRequirements}</span>
                 {activeRequirementsCount > 0 && (
                   <span className="px-1.5 py-0.5 rounded-full bg-purple-600 text-[10px] font-bold text-white">
@@ -1287,20 +1287,20 @@ export default function BusinessFindTalentPage() {
                 )}
               </button>
 
-              <div className="flex items-center gap-2.5 ml-auto">
+              <div className="flex flex-wrap items-center gap-2 sm:gap-2.5 w-full sm:w-auto sm:ml-auto justify-end">
                 <Link
                   href="/dashboard/business/skillgap-ai"
-                  className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-purple-950/50 hover:bg-purple-900/50 border border-purple-500/35 text-xs font-semibold text-purple-200 transition"
+                  className="inline-flex items-center justify-center gap-1.5 px-3 py-2 rounded-xl bg-purple-950/50 hover:bg-purple-900/50 border border-purple-500/35 text-xs font-semibold text-purple-200 whitespace-nowrap transition"
                 >
-                  <Sparkles className="w-3.5 h-3.5 text-purple-400" />
+                  <Sparkles className="w-3.5 h-3.5 text-purple-400 shrink-0" />
                   <span>{page.aiBrandBadge}</span>
                 </Link>
 
                 <button
                   type="submit"
-                  className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-[#6d28d9] hover:bg-[#7c3aed] text-xs font-semibold text-white transition cursor-pointer"
+                  className="inline-flex items-center justify-center gap-2 px-4 py-2 rounded-xl bg-[#6d28d9] hover:bg-[#7c3aed] text-xs font-semibold text-white whitespace-nowrap transition cursor-pointer"
                 >
-                  <Sparkles className="w-3.5 h-3.5" />
+                  <Sparkles className="w-3.5 h-3.5 shrink-0" />
                   <span>{page.findMatches}</span>
                 </button>
               </div>
@@ -1310,7 +1310,7 @@ export default function BusinessFindTalentPage() {
 
         {/* Bloco 3: Retângulo "No job positions found in the database." abaixo de "Find AI Matches" */}
         {!loading && jobs.length === 0 && (
-          <div className="w-full max-w-3xl mt-4 rounded-xl bg-[#0e081a] border border-white/10 px-4 py-3 flex items-center justify-between gap-2 text-xs text-left">
+          <div className="w-full max-w-3xl mt-4 rounded-xl bg-[#0e081a] border border-white/10 px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs text-left">
             <span className="text-gray-400">{copy.noJobs}</span>
             <Link href="/dashboard/business/job-positions" className="text-purple-300 hover:text-white underline shrink-0">
               {copy.goToJobs}
@@ -1320,10 +1320,10 @@ export default function BusinessFindTalentPage() {
       </div>
 
       {showResults && (
-        <div className="w-full max-w-4xl mt-8 rounded-2xl bg-[#07030e] border border-white/[0.08] p-6 space-y-5">
+        <div className="w-full max-w-4xl mt-6 sm:mt-8 rounded-2xl bg-[#07030e] border border-white/[0.08] p-4 sm:p-6 space-y-5 min-w-0">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
-              <h2 className="text-lg font-bold text-white">{copy.resultsTitle}</h2>
+              <h2 className="text-base sm:text-lg font-bold text-white">{copy.resultsTitle}</h2>
               <p className="text-xs text-purple-300 mt-0.5">
                 {copy.planLimitNote} <strong>{maxPerJob}</strong>
               </p>
@@ -1356,13 +1356,13 @@ export default function BusinessFindTalentPage() {
                 return (
                   <div
                     key={cand.id}
-                    className="rounded-2xl bg-[#0b0614] border border-white/[0.08] p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4"
+                    className="rounded-2xl bg-[#0b0614] border border-white/[0.08] p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 min-w-0"
                   >
-                    <div className="flex items-start gap-3.5">
+                    <div className="flex items-start gap-3.5 min-w-0">
                       <div className="w-10 h-10 rounded-full bg-[#1a0d33] border border-purple-500/30 flex items-center justify-center text-purple-300 shrink-0">
                         <User className="w-4 h-4" />
                       </div>
-                      <div className="space-y-1">
+                      <div className="space-y-1 min-w-0">
                         <div className="flex items-center gap-2 flex-wrap">
                           <h3 className="text-sm font-bold text-white">{cand.full_name}</h3>
                           {cand.industry && (
@@ -1387,18 +1387,18 @@ export default function BusinessFindTalentPage() {
                       </div>
                     </div>
 
-                    <div className="flex items-center gap-2 shrink-0">
+                    <div className="flex items-center gap-2 w-full sm:w-auto shrink-0">
                       <button
                         type="button"
                         onClick={() => setInspected(cand)}
-                        className="px-3.5 py-2 rounded-lg bg-[#0d0718] border border-purple-500/45 text-xs font-semibold text-white cursor-pointer"
+                        className="flex-1 sm:flex-initial px-3.5 py-2 rounded-lg bg-[#0d0718] border border-purple-500/45 text-xs font-semibold text-white text-center cursor-pointer"
                       >
                         {copy.viewProfile}
                       </button>
                       <button
                         type="button"
                         onClick={() => handleShortlist(cand.id)}
-                        className={`px-3.5 py-2 rounded-lg text-xs font-semibold cursor-pointer ${
+                        className={`flex-1 sm:flex-initial px-3.5 py-2 rounded-lg text-xs font-semibold text-center cursor-pointer ${
                           isSaved ? 'bg-emerald-500 text-black' : 'bg-white text-black'
                         }`}
                       >
@@ -1415,13 +1415,13 @@ export default function BusinessFindTalentPage() {
 
       {inspected && (
         <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="w-full max-w-md rounded-2xl bg-[#0c0716] border border-purple-500/35 p-6 space-y-3 text-xs">
-            <div className="flex items-start justify-between">
-              <div>
-                <h3 className="text-base font-bold text-white">{inspected.full_name}</h3>
+          <div className="w-full max-w-md rounded-2xl bg-[#0c0716] border border-purple-500/35 p-5 sm:p-6 space-y-3 text-xs">
+            <div className="flex items-start justify-between gap-2">
+              <div className="min-w-0">
+                <h3 className="text-base font-bold text-white truncate">{inspected.full_name}</h3>
                 <p className="text-purple-300">{inspected.role}</p>
               </div>
-              <button onClick={() => setInspected(null)} className="text-gray-400 hover:text-white cursor-pointer">
+              <button onClick={() => setInspected(null)} className="text-gray-400 hover:text-white shrink-0 cursor-pointer">
                 <X className="w-4 h-4" />
               </button>
             </div>
