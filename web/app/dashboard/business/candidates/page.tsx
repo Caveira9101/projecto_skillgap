@@ -196,16 +196,23 @@ async function resolveCompanyIdForUser(
 
   if (compById?.id) return String(compById.id);
 
-  const { data: created } = await supabase
+  const companyLabel = fallbackCompanyName?.trim() || 'Company';
+
+  const { data: createdByUser } = await supabase
     .from('companies')
-    .insert({
-      user_id: userId,
-      name: fallbackCompanyName?.trim() || 'Company'
-    })
+    .insert({ user_id: userId, name: companyLabel })
     .select('id')
     .maybeSingle();
 
-  return created?.id ? String(created.id) : null;
+  if (createdByUser?.id) return String(createdByUser.id);
+
+  const { data: createdByOwner } = await supabase
+    .from('companies')
+    .insert({ owner_id: userId, name: companyLabel })
+    .select('id')
+    .maybeSingle();
+
+  return createdByOwner?.id ? String(createdByOwner.id) : null;
 }
 
 const CANDIDATES_COPY: Record<
@@ -659,11 +666,14 @@ export default function BusinessCandidatesPage() {
     }
 
     if (exists) {
-      await supabase
+      const { error } = await supabase
         .from('shortlisted_candidates')
         .delete()
         .eq('candidate_id', candidateId)
         .eq('company_id', activeCompanyId);
+      if (error) {
+        setShortlistedIds((prev) => [...prev, candidateId]);
+      }
     } else {
       const { error } = await supabase.from('shortlisted_candidates').insert({
         candidate_id: candidateId,
