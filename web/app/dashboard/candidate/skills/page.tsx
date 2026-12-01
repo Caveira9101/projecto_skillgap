@@ -38,6 +38,7 @@ const SKILLS_TEXTS: Record<string, any> = {
     detailsLabel: "Notes / Tools / Context",
     saveBtn: "Save Skill",
     savingBtn: "Saving...",
+    saveError: "Could not save skill. Check your session or Supabase permissions for candidate_skills.",
     aiTipTitle: "SkillGap AI Skills Insight",
     aiTipText: "Keep your technical and soft skills accurate so matching and skill-gap analysis reflect your real capabilities."
   },
@@ -58,6 +59,7 @@ const SKILLS_TEXTS: Record<string, any> = {
     detailsLabel: "Detalhes / Ferramentas / Contexto",
     saveBtn: "Guardar Competência",
     savingBtn: "A guardar...",
+    saveError: "Não foi possível guardar a competência. Verifica a sessão ou as permissões de candidate_skills no Supabase.",
     aiTipTitle: "Insight de Competências IA SkillGap",
     aiTipText: "Mantém as tuas competências técnicas e comportamentais atualizadas para que o match e a análise de lacunas reflitam as tuas capacidades reais."
   },
@@ -78,6 +80,7 @@ const SKILLS_TEXTS: Record<string, any> = {
     detailsLabel: "Detalles / Herramientas / Contexto",
     saveBtn: "Guardar Habilidad",
     savingBtn: "Guardando...",
+    saveError: "No se pudo guardar la habilidad. Revisa tu sesión o los permisos de candidate_skills en Supabase.",
     aiTipTitle: "Perspectiva de Habilidades IA SkillGap",
     aiTipText: "Mantén tus habilidades técnicas y blandas al día para que el análisis de coincidencia y brechas refleje tus capacidades reales."
   },
@@ -98,6 +101,7 @@ const SKILLS_TEXTS: Record<string, any> = {
     detailsLabel: "Détails / Outils / Contexte",
     saveBtn: "Enregistrer",
     savingBtn: "Enregistrement...",
+    saveError: "Impossible d'enregistrer la compétence. Vérifiez votre session ou les droits de candidate_skills dans Supabase.",
     aiTipTitle: "Aperçu des Compétences IA SkillGap",
     aiTipText: "Gardez vos compétences à jour afin que l'analyse de correspondance et d'écart reflète vos capacités réelles."
   },
@@ -118,6 +122,7 @@ const SKILLS_TEXTS: Record<string, any> = {
     detailsLabel: "Details / Tools / Kontext",
     saveBtn: "Fähigkeit speichern",
     savingBtn: "Speichern...",
+    saveError: "Fähigkeit konnte nicht gespeichert werden. Prüfen Sie Ihre Sitzung oder die Berechtigungen für candidate_skills in Supabase.",
     aiTipTitle: "SkillGap KI-Fähigkeitseinblick",
     aiTipText: "Halten Sie Ihre Fähigkeiten aktuell, damit Matching und Kompetenzlücken-Analyse Ihre tatsächlichen Stärken abbilden."
   },
@@ -138,6 +143,7 @@ const SKILLS_TEXTS: Record<string, any> = {
     detailsLabel: "التفاصيل / الأدوات / السياق",
     saveBtn: "حفظ المهارة",
     savingBtn: "جاري الحفظ...",
+    saveError: "تعذر حفظ المهارة. تحقق من الجلسة أو صلاحيات جدول candidate_skills في Supabase.",
     aiTipTitle: "رؤية المهارات بالذكاء الاصطناعي SkillGap",
     aiTipText: "حافظ على تحديث مهاراتك لتعكس تحليلات التطابق والفجوات قدراتك الفعلية بدقة."
   }
@@ -151,6 +157,7 @@ export default function CandidateSkillsPage() {
   const [skills, setSkills] = useState<SkillRecord[]>([]);
   const [showForm, setShowForm] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   const [category, setCategory] = useState<'technical' | 'soft'>('technical');
   const [name, setName] = useState('');
@@ -189,14 +196,27 @@ export default function CandidateSkillsPage() {
 
   const handleAddSkill = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!userId || !name.trim()) return;
+    if (!name.trim() || saving) return;
 
     setSaving(true);
+    setErrorMsg(null);
     try {
+      let activeUserId = userId;
+      if (!activeUserId) {
+        const { data: authData } = await supabase.auth.getUser();
+        activeUserId = authData?.user?.id || null;
+        if (activeUserId) setUserId(activeUserId);
+      }
+
+      if (!activeUserId) {
+        setErrorMsg(sk.saveError);
+        return;
+      }
+
       const { data, error } = await supabase
         .from('candidate_skills')
         .insert({
-          user_id: userId,
+          user_id: activeUserId,
           category,
           name: name.trim(),
           level_label: levelLabel.trim(),
@@ -205,25 +225,37 @@ export default function CandidateSkillsPage() {
         .select()
         .single();
 
-      if (!error && data) {
-        setSkills((prev) => [data as SkillRecord, ...prev]);
-        setName('');
-        setLevelLabel('');
-        setDetails('');
-        setShowForm(false);
+      if (error || !data) {
+        setErrorMsg(error?.message || sk.saveError);
+        return;
       }
+
+      setSkills((prev) => [data as SkillRecord, ...prev]);
+      setName('');
+      setLevelLabel('');
+      setDetails('');
+      setShowForm(false);
+    } catch {
+      setErrorMsg(sk.saveError);
     } finally {
       setSaving(false);
     }
   };
 
   const handleDeleteSkill = async (id: string) => {
-    if (!userId) return;
+    let activeUserId = userId;
+    if (!activeUserId) {
+      const { data: authData } = await supabase.auth.getUser();
+      activeUserId = authData?.user?.id || null;
+      if (activeUserId) setUserId(activeUserId);
+    }
+    if (!activeUserId) return;
+
     const { error } = await supabase
       .from('candidate_skills')
       .delete()
       .eq('id', id)
-      .eq('user_id', userId);
+      .eq('user_id', activeUserId);
 
     if (!error) {
       setSkills((prev) => prev.filter((item) => item.id !== id));
@@ -245,7 +277,10 @@ export default function CandidateSkillsPage() {
         <div>
           <button
             type="button"
-            onClick={() => setShowForm((v) => !v)}
+            onClick={() => {
+              setErrorMsg(null);
+              setShowForm((v) => !v);
+            }}
             className="px-4 py-2.5 rounded-xl bg-gradient-to-r from-purple-600 to-indigo-600 text-white font-medium text-xs shadow-lg shadow-purple-600/25 hover:shadow-purple-600/40 transition flex items-center gap-2 cursor-pointer"
           >
             {showForm ? <X className="w-4 h-4" /> : <Plus className="w-4 h-4" />}
@@ -302,10 +337,17 @@ export default function CandidateSkillsPage() {
             </div>
           </div>
 
+          {errorMsg && (
+            <p className="text-xs text-red-400 font-medium">{errorMsg}</p>
+          )}
+
           <div className="flex justify-end gap-3 pt-2">
             <button
               type="button"
-              onClick={() => setShowForm(false)}
+              onClick={() => {
+                setErrorMsg(null);
+                setShowForm(false);
+              }}
               className="px-4 py-2 rounded-xl bg-white/5 border border-purple-500/20 text-xs text-gray-300 hover:text-white cursor-pointer"
             >
               {sk.cancelBtn}
