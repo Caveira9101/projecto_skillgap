@@ -573,11 +573,20 @@ export default function CandidateDashboardLayout({
         .eq('user_id', user.id)
         .maybeSingle();
 
-      const { count: unreadCount } = await supabase
+      const { count: unreadNotifCount } = await supabase
         .from('notifications')
         .select('*', { count: 'exact', head: true })
         .eq('user_id', user.id)
         .eq('is_read', false);
+
+      const { count: unreadRecruiterMsgCount } = await supabase
+        .from('candidate_messages')
+        .select('*', { count: 'exact', head: true })
+        .eq('candidate_user_id', user.id)
+        .eq('sender_role', 'recruiter')
+        .eq('is_read', false);
+
+      const totalUnread = (unreadNotifCount || 0) + (unreadRecruiterMsgCount || 0);
 
       const rawTier = subData?.plan_tier || profileData?.plan_tier || 'free';
       const planTier: PlanTier =
@@ -602,7 +611,7 @@ export default function CandidateDashboardLayout({
         isPaidPlan,
         hasAiAccess,
         unlimitedInterviews,
-        unreadNotifications: unreadCount || 0,
+        unreadNotifications: totalUnread,
       });
     } catch {
       setCandidate(null);
@@ -612,6 +621,66 @@ export default function CandidateDashboardLayout({
   useEffect(() => {
     refreshCandidate();
   }, [pathname]);
+
+  useEffect(() => {
+    let channel: ReturnType<typeof supabase.channel> | null = null;
+    let active = true;
+
+    const handleFocus = () => {
+      if (active) refreshCandidate();
+    };
+
+    window.addEventListener('focus', handleFocus);
+
+    (async () => {
+      const { data: authData } = await supabase.auth.getUser();
+      const uid = authData?.user?.id;
+      if (!uid || !active) return;
+
+      channel = supabase
+        .channel(`candidate-alerts-${uid}`)
+        .on(
+          'postgres_changes',
+          {
+            event: '*',
+            schema: 'public',
+            table: 'notifications',
+            filter: `user_id=eq.${uid}`,
+          },
+          () => {
+            if (active) refreshCandidate();
+          }
+        )
+        .on(
+          'postgres_changes',
+          {
+            event: '*',
+            schema: 'public',
+            table: 'candidate_messages',
+            filter: `candidate_user_id=eq.${uid}`,
+          },
+          () => {
+            if (active) refreshCandidate();
+          }
+        )
+        .subscribe();
+    })();
+
+    return () => {
+      active = false;
+      window.removeEventListener('focus', handleFocus);
+      if (channel) {
+        supabase.removeChannel(channel);
+      }
+    };
+  }, []);
+
+  const unreadBadgeText =
+    candidate && candidate.unreadNotifications > 0
+      ? candidate.unreadNotifications > 99
+        ? '99+'
+        : String(candidate.unreadNotifications)
+      : undefined;
 
   const mainNavItems = [
     { href: '/dashboard/candidate', label: t.nav.dashboard, icon: LayoutDashboard },
@@ -631,7 +700,7 @@ export default function CandidateDashboardLayout({
       href: '/dashboard/candidate/messages',
       label: t.nav.messages,
       icon: Bell,
-      badge: candidate && candidate.unreadNotifications > 0 ? String(candidate.unreadNotifications) : undefined,
+      badge: unreadBadgeText,
     },
   ];
 
@@ -878,8 +947,10 @@ export default function CandidateDashboardLayout({
                 className="relative p-2 rounded-xl bg-white/5 border border-purple-500/20 text-gray-300 hover:text-white hover:border-purple-500/40 shrink-0 transition"
               >
                 <Bell className="w-4 h-4" />
-                {candidate && candidate.unreadNotifications > 0 && (
-                  <span className="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-purple-500" />
+                {unreadBadgeText && (
+                  <span className=" -top-1.5 -right-1.5 min-w-4 h-4 px-1 rounded-full bg-purple-600 text-[10px] font-bold text-white flex items-center justify-center absolute">
+                    {unreadBadgeText}
+                  </span>
                 )}
               </Link>
             </div>
