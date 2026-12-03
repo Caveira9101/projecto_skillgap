@@ -14,7 +14,12 @@ import {
   Pencil,
   Trash2,
   Check,
-  X
+  X,
+  Calendar,
+  MapPin,
+  Video,
+  Building2,
+  ExternalLink
 } from 'lucide-react';
 import { useDashboardLang } from '../layout';
 import { supabase } from '@/lib/supabase/client';
@@ -40,6 +45,19 @@ interface ChatMessageItem {
   edited?: boolean;
 }
 
+interface CandidateInterviewItem {
+  id: string;
+  company_name: string;
+  job_title: string;
+  scheduled_at: string;
+  interviewer: string;
+  mode: 'presencial' | 'online' | string;
+  location: string;
+  platform: string;
+  meeting_url: string;
+  status: string;
+}
+
 interface ContextMenuState {
   messageId: string;
   x: number;
@@ -49,12 +67,27 @@ interface ContextMenuState {
 const MESSAGES_TEXTS: Record<string, any> = {
   en: {
     title: "Messages & Notifications",
-    subtitle: "Chat directly with recruiters and track application updates and platform alerts.",
+    subtitle: "Chat directly with recruiters and track application updates, interviews, and platform alerts.",
     markAllReadBtn: "Mark All as Read",
     refreshBtn: "Refresh",
     unreadBadge: "Unread",
     readBadge: "Read",
     markReadBtn: "Mark as Read",
+    interviewsSectionTitle: "Scheduled Interviews",
+    interviewsSectionSubtitle: "Interviews scheduled by companies for your profile, including mode, location, or meeting link.",
+    emptyInterviewsTitle: "No interviews scheduled yet",
+    emptyInterviewsDesc: "When a company schedules an interview for you, the company, role, date/time, mode, and access details will appear here.",
+    companyLabel: "Company",
+    roleLabel: "Role",
+    dateTimeLabel: "Date & Time",
+    interviewerLabel: "Interviewer",
+    modeLabel: "Mode",
+    modePresencial: "In-Person",
+    modeOnline: "Online",
+    locationLabel: "Location / Address",
+    platformLabel: "Platform",
+    meetingLinkLabel: "Meeting Link",
+    openMeetingBtn: "Join / Open Link",
     chatSectionTitle: "Recruiter Conversations",
     chatSectionSubtitle: "Direct messages between recruiters and you, stored in Supabase.",
     recruiterBadge: "Recruiter",
@@ -74,19 +107,34 @@ const MESSAGES_TEXTS: Record<string, any> = {
     emptyTitle: "No messages or notifications yet",
     emptyDesc: "Updates regarding your profile, applications, and company activity will appear here.",
     aiTipTitle: "SkillGap Notification & Chat Center",
-    aiTipText: "Reply promptly to recruiters and check notifications regularly so you do not miss interview invitations.",
+    aiTipText: "Reply promptly to recruiters and check interviews and notifications regularly so you do not miss opportunities.",
     sendError: "Could not send message. Please check your connection or Supabase table permissions.",
     updateError: "Could not update message in Supabase.",
     deleteError: "Could not delete message from Supabase."
   },
   pt: {
     title: "Mensagens & Notificações",
-    subtitle: "Conversa diretamente com recrutadores e acompanha atualizações de candidaturas e alertas.",
+    subtitle: "Conversa diretamente com recrutadores e acompanha entrevistas, candidaturas e alertas.",
     markAllReadBtn: "Marcar Todas como Lidas",
     refreshBtn: "Atualizar",
     unreadBadge: "Por Ler",
     readBadge: "Lida",
     markReadBtn: "Marcar como Lida",
+    interviewsSectionTitle: "Entrevistas Agendadas",
+    interviewsSectionSubtitle: "Entrevistas agendadas por empresas para o teu perfil, com modalidade, local ou link.",
+    emptyInterviewsTitle: "Ainda não tens entrevistas agendadas",
+    emptyInterviewsDesc: "Quando uma empresa agendar uma entrevista para ti, verás aqui a empresa, cargo, data/hora, modalidade e local ou link.",
+    companyLabel: "Empresa",
+    roleLabel: "Cargo",
+    dateTimeLabel: "Data e Hora",
+    interviewerLabel: "Entrevistador",
+    modeLabel: "Modalidade",
+    modePresencial: "Presencial",
+    modeOnline: "Online",
+    locationLabel: "Local / Endereço",
+    platformLabel: "Plataforma",
+    meetingLinkLabel: "Link da Entrevista",
+    openMeetingBtn: "Abrir Link",
     chatSectionTitle: "Conversas com Recrutadores",
     chatSectionSubtitle: "Mensagens diretas entre recrutadores e o teu perfil, guardadas no Supabase.",
     recruiterBadge: "Recrutador",
@@ -106,19 +154,34 @@ const MESSAGES_TEXTS: Record<string, any> = {
     emptyTitle: "Ainda sem mensagens ou notificações",
     emptyDesc: "As novidades sobre o teu perfil, candidaturas e atividade de empresas aparecerão aqui.",
     aiTipTitle: "Centro de Mensagens e Notificações SkillGap",
-    aiTipText: "Responde aos recrutadores e consulta as notificações com frequência para não perderes convites de entrevista.",
+    aiTipText: "Responde aos recrutadores e consulta as entrevistas e notificações com frequência para não perderes convites.",
     sendError: "Não foi possível enviar a mensagem. Verifica a ligação ou as políticas da tabela no Supabase.",
     updateError: "Não foi possível editar a mensagem no Supabase.",
     deleteError: "Não foi possível apagar a mensagem no Supabase."
   },
   es: {
     title: "Mensajes y Notificaciones",
-    subtitle: "Chatea directamente con reclutadores y sigue novedades de postulaciones y avisos.",
+    subtitle: "Chatea directamente con reclutadores y sigue entrevistas, postulaciones y avisos.",
     markAllReadBtn: "Marcar Todas como Leídas",
     refreshBtn: "Actualizar",
     unreadBadge: "No Leída",
     readBadge: "Leída",
     markReadBtn: "Marcar como Leída",
+    interviewsSectionTitle: "Entrevistas Programadas",
+    interviewsSectionSubtitle: "Entrevistas programadas por empresas para tu perfil, con modalidad, lugar o enlace.",
+    emptyInterviewsTitle: "Aún no tienes entrevistas programadas",
+    emptyInterviewsDesc: "Cuando una empresa programe una entrevista para ti, verás aquí la empresa, puesto, fecha/hora, modalidad y lugar o enlace.",
+    companyLabel: "Empresa",
+    roleLabel: "Cargo / Puesto",
+    dateTimeLabel: "Fecha y Hora",
+    interviewerLabel: "Entrevistador",
+    modeLabel: "Modalidad",
+    modePresencial: "Presencial",
+    modeOnline: "Online",
+    locationLabel: "Lugar / Dirección",
+    platformLabel: "Plataforma",
+    meetingLinkLabel: "Enlace de la Entrevista",
+    openMeetingBtn: "Abrir Enlace",
     chatSectionTitle: "Conversaciones con Reclutadores",
     chatSectionSubtitle: "Mensajes directos entre reclutadores y tú, guardados en Supabase.",
     recruiterBadge: "Reclutador",
@@ -138,19 +201,34 @@ const MESSAGES_TEXTS: Record<string, any> = {
     emptyTitle: "Aún no hay mensajes ni notificaciones",
     emptyDesc: "Aquí aparecerán las novedades de tu perfil, postulaciones y actividad de empresas.",
     aiTipTitle: "Centro de Mensajes y Notificaciones SkillGap",
-    aiTipText: "Responde a los reclutadores y revisa tus notificaciones con regularidad para no perder invitaciones.",
+    aiTipText: "Responde a los reclutadores y revisa entrevistas y notificaciones con regularidad para no perder invitaciones.",
     sendError: "No se pudo enviar el mensaje. Revisa la conexión o los permisos de Supabase.",
     updateError: "No se pudo actualizar el mensaje en Supabase.",
     deleteError: "No se pudo eliminar el mensaje en Supabase."
   },
   fr: {
     title: "Messages & Notifications",
-    subtitle: "Échangez directement avec les recruteurs et suivez vos candidatures et alertes.",
+    subtitle: "Échangez directement avec les recruteurs et suivez vos entretiens, candidatures et alertes.",
     markAllReadBtn: "Tout Marquer comme Lu",
     refreshBtn: "Actualiser",
     unreadBadge: "Non Lu",
     readBadge: "Lu",
     markReadBtn: "Marquer comme Lu",
+    interviewsSectionTitle: "Entretiens Planifiés",
+    interviewsSectionSubtitle: "Entretiens planifiés par des entreprises pour votre profil, avec modalité, lieu ou lien.",
+    emptyInterviewsTitle: "Aucun entretien planifié pour l'instant",
+    emptyInterviewsDesc: "Lorsqu'une entreprise planifie un entretien pour vous, l'entreprise, le poste, la date/heure, la modalité et le lieu ou lien apparaîtront ici.",
+    companyLabel: "Entreprise",
+    roleLabel: "Poste",
+    dateTimeLabel: "Date et Heure",
+    interviewerLabel: "Intervieweur",
+    modeLabel: "Modalité",
+    modePresencial: "Présentiel",
+    modeOnline: "En ligne",
+    locationLabel: "Lieu / Adresse",
+    platformLabel: "Plateforme",
+    meetingLinkLabel: "Lien de l'Entretien",
+    openMeetingBtn: "Ouvrir le Lien",
     chatSectionTitle: "Conversations avec les Recruteurs",
     chatSectionSubtitle: "Messages directs entre les recruteurs et vous, enregistrés dans Supabase.",
     recruiterBadge: "Recruteur",
@@ -170,19 +248,34 @@ const MESSAGES_TEXTS: Record<string, any> = {
     emptyTitle: "Aucun message ou notification pour l'instant",
     emptyDesc: "Les alertes liées à votre profil, vos candidatures et les entreprises s'afficheront ici.",
     aiTipTitle: "Centre de Messagerie et Notifications SkillGap",
-    aiTipText: "Répondez rapidement aux recruteurs et consultez vos notifications pour ne manquer aucune invitation.",
+    aiTipText: "Répondez rapidement aux recruteurs et consultez vos entretiens et notifications pour ne manquer aucune invitation.",
     sendError: "Impossible d'envoyer le message. Vérifiez la connexion ou les règles Supabase.",
     updateError: "Impossible de modifier le message dans Supabase.",
     deleteError: "Impossible de supprimer le message dans Supabase."
   },
   de: {
     title: "Nachrichten & Benachrichtigungen",
-    subtitle: "Chatten Sie direkt mit Recruitern und verfolgen Sie Bewerbungsupdates und Hinweise.",
+    subtitle: "Chatten Sie direkt mit Recruitern und verfolgen Sie Interviews, Bewerbungen und Hinweise.",
     markAllReadBtn: "Alle als gelesen markieren",
     refreshBtn: "Aktualisieren",
     unreadBadge: "Ungelesen",
     readBadge: "Gelesen",
     markReadBtn: "Als gelesen markieren",
+    interviewsSectionTitle: "Geplante Interviews",
+    interviewsSectionSubtitle: "Von Unternehmen für Ihr Profil geplante Interviews inkl. Format, Ort oder Meeting-Link.",
+    emptyInterviewsTitle: "Noch keine Interviews geplant",
+    emptyInterviewsDesc: "Sobald ein Unternehmen ein Interview für Sie plant, erscheinen hier Unternehmen, Rolle, Datum/Uhrzeit, Format und Ort oder Link.",
+    companyLabel: "Unternehmen",
+    roleLabel: "Position",
+    dateTimeLabel: "Datum & Uhrzeit",
+    interviewerLabel: "Interviewer",
+    modeLabel: "Format",
+    modePresencial: "Vor Ort",
+    modeOnline: "Online",
+    locationLabel: "Ort / Adresse",
+    platformLabel: "Plattform",
+    meetingLinkLabel: "Meeting-Link",
+    openMeetingBtn: "Link Öffnen",
     chatSectionTitle: "Unterhaltungen mit Recruitern",
     chatSectionSubtitle: "Direktnachrichten zwischen Recruitern und Ihnen, gespeichert in Supabase.",
     recruiterBadge: "Recruiter",
@@ -202,19 +295,34 @@ const MESSAGES_TEXTS: Record<string, any> = {
     emptyTitle: "Noch keine Nachrichten oder Benachrichtigungen",
     emptyDesc: "Hinweise zu Ihrem Profil, Ihren Bewerbungen und Unternehmensaktivitäten erscheinen hier.",
     aiTipTitle: "SkillGap Nachrichten- & Benachrichtigungscenter",
-    aiTipText: "Antworten Sie Recruitern zeitnah und prüfen Sie Benachrichtigungen regelmäßig.",
+    aiTipText: "Antworten Sie Recruitern zeitnah und prüfen Sie Interviews und Benachrichtigungen regelmäßig.",
     sendError: "Nachricht konnte nicht gesendet werden. Prüfen Sie Verbindung oder Supabase-Rechte.",
     updateError: "Nachricht konnte in Supabase nicht aktualisiert werden.",
     deleteError: "Nachricht konnte in Supabase nicht gelöscht werden."
   },
   ar: {
     title: "الرسائل والإشعارات",
-    subtitle: "تواصل مباشرة مع مسؤولي التوظيف وتابع تحديثات طلبات التوظيف والتنبيهات.",
+    subtitle: "تواصل مباشرة مع مسؤولي التوظيف وتابع المقابلات وطلبات التوظيف والتنبيهات.",
     markAllReadBtn: "تحديد الكل كمقروء",
     refreshBtn: "تحديث",
     unreadBadge: "غير مقروء",
     readBadge: "مقروء",
     markReadBtn: "تحديد كمقروء",
+    interviewsSectionTitle: "المقابلات المجدولة",
+    interviewsSectionSubtitle: "المقابلات التي حددتها الشركات لملفك مع الطريقة والمكان أو الرابط.",
+    emptyInterviewsTitle: "لا توجد مقابلات مجدولة لك بعد",
+    emptyInterviewsDesc: "عندما تحدد شركة مقابلة لك ستظهر هنا الشركة والدور والتاريخ/الوقت والطريقة والمكان أو الرابط.",
+    companyLabel: "الشركة",
+    roleLabel: "الدور الوظيفي",
+    dateTimeLabel: "التاريخ والوقت",
+    interviewerLabel: "المحاور",
+    modeLabel: "الطريقة",
+    modePresencial: "حضوري",
+    modeOnline: "عن بُعد (أونلاين)",
+    locationLabel: "المكان / العنوان",
+    platformLabel: "المنصة",
+    meetingLinkLabel: "رابط المقابلة",
+    openMeetingBtn: "فتح الرابط",
     chatSectionTitle: "المحادثات مع مسؤولي التوظيف",
     chatSectionSubtitle: "رسائل مباشرة بين مسؤولي التوظيف وحسابك محفوظة في Supabase.",
     recruiterBadge: "مسؤول توظيف",
@@ -234,7 +342,7 @@ const MESSAGES_TEXTS: Record<string, any> = {
     emptyTitle: "لا توجد رسائل أو إشعارات بعد",
     emptyDesc: "ستظهر هنا التحديثات المتعلقة بملفك الشخصي وطلبات التوظيف ونشاط الشركات.",
     aiTipTitle: "مركز الرسائل والإشعارات SkillGap",
-    aiTipText: "ردّ على مسؤولي التوظيف وتابع الإشعارات باستمرار حتى لا تفوتك دعوات المقابلات.",
+    aiTipText: "ردّ على مسؤولي التوظيف وتابع المقابلات والإشعارات باستمرار حتى لا تفوتك الفرص.",
     sendError: "تعذر إرسال الرسالة. تحقق من الاتصال أو صلاحيات الجدول في Supabase.",
     updateError: "تعذر تحديث الرسالة في Supabase.",
     deleteError: "تعذر حذف الرسالة من Supabase."
@@ -250,6 +358,7 @@ export default function CandidateMessagesPage() {
   const [candidateName, setCandidateName] = useState<string>('Candidate');
   const [items, setItems] = useState<NotificationItem[]>([]);
   const [messages, setMessages] = useState<ChatMessageItem[]>([]);
+  const [interviews, setInterviews] = useState<CandidateInterviewItem[]>([]);
   const [replyText, setReplyText] = useState('');
   const [sendingMsg, setSendingMsg] = useState(false);
   const [loadingData, setLoadingData] = useState(false);
@@ -308,6 +417,51 @@ export default function CandidateMessagesPage() {
             message_text: m.message_text || '',
             is_read: Boolean(m.is_read),
             created_at: m.created_at?.slice(0, 16).replace('T', ' '),
+          }))
+        );
+      }
+
+      const { data: intData, error: intErr } = await supabase
+        .from('interviews')
+        .select('*')
+        .eq('candidate_id', uid)
+        .order('scheduled_at', { ascending: true });
+
+      if (!intErr && Array.isArray(intData)) {
+        const companyIds = Array.from(
+          new Set(
+            intData
+              .map((row: any) => row.company_id)
+              .filter((cid: any) => Boolean(cid) && !intData.find((r: any) => r.company_id === cid && r.company_name))
+          )
+        );
+
+        const companyMap = new Map<string, string>();
+        if (companyIds.length > 0) {
+          const { data: compRows } = await supabase
+            .from('companies')
+            .select('id,name')
+            .in('id', companyIds);
+          for (const comp of (compRows as any[]) || []) {
+            if (comp.id && comp.name) companyMap.set(String(comp.id), String(comp.name));
+          }
+        }
+
+        setInterviews(
+          intData.map((row: any) => ({
+            id: String(row.id),
+            company_name:
+              row.company_name?.trim() ||
+              (row.company_id ? companyMap.get(String(row.company_id)) || '' : '') ||
+              msgT.companyLabel,
+            job_title: row.job_title || msgT.roleLabel,
+            scheduled_at: row.scheduled_at || '',
+            interviewer: row.interviewer || 'HR Team',
+            mode: row.mode === 'presencial' ? 'presencial' : 'online',
+            location: row.location || '',
+            platform: row.platform || '',
+            meeting_url: row.meeting_url || '',
+            status: row.status || 'scheduled',
           }))
         );
       }
@@ -548,6 +702,104 @@ export default function CandidateMessagesPage() {
             </button>
           )}
         </div>
+      </div>
+
+      {/* Entrevistas agendadas pelas empresas */}
+      <div className="p-6 rounded-2xl bg-[#0c0716] border border-purple-500/30 space-y-4">
+        <div className="flex items-start gap-3">
+          <div className="w-10 h-10 rounded-xl bg-purple-600/20 border border-purple-500/30 flex items-center justify-center text-purple-300 shrink-0">
+            <Calendar className="w-5 h-5" />
+          </div>
+          <div>
+            <h2 className="text-base font-bold text-white">{msgT.interviewsSectionTitle}</h2>
+            <p className="text-xs text-gray-400 mt-0.5">{msgT.interviewsSectionSubtitle}</p>
+          </div>
+        </div>
+
+        {interviews.length > 0 ? (
+          <div className="space-y-3">
+            {interviews.map((iv) => {
+              const isOnline = iv.mode === 'online';
+              return (
+                <div
+                  key={iv.id}
+                  className="p-4 rounded-2xl bg-[#080410] border border-purple-500/25 space-y-2 text-xs"
+                >
+                  <div className="flex items-center justify-between gap-2 flex-wrap">
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <span className="inline-flex items-center gap-1.5 font-bold text-sm text-white">
+                        <Building2 className="w-4 h-4 text-purple-400 shrink-0" />
+                        {iv.company_name}
+                      </span>
+                      <span className="text-purple-300 font-semibold">• {iv.job_title}</span>
+                    </div>
+                    <span className="px-2.5 py-0.5 rounded-full bg-purple-950/80 border border-purple-500/30 text-[11px] font-semibold text-purple-200">
+                      {iv.status}
+                    </span>
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-4 text-gray-300">
+                    <span className="inline-flex items-center gap-1.5">
+                      <Calendar className="w-3.5 h-3.5 text-purple-400" />
+                      <strong>{msgT.dateTimeLabel}:</strong> {iv.scheduled_at}
+                    </span>
+                    <span className="inline-flex items-center gap-1.5">
+                      {isOnline ? (
+                        <Video className="w-3.5 h-3.5 text-purple-400" />
+                      ) : (
+                        <MapPin className="w-3.5 h-3.5 text-purple-400" />
+                      )}
+                      <strong>{msgT.modeLabel}:</strong>{' '}
+                      {isOnline ? msgT.modeOnline : msgT.modePresencial}
+                    </span>
+                  </div>
+
+                  {!isOnline && iv.location && (
+                    <p className="text-gray-300">
+                      <strong className="text-gray-400">{msgT.locationLabel}:</strong> {iv.location}
+                    </p>
+                  )}
+
+                  {isOnline && (
+                    <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
+                      <div className="space-y-1 text-gray-300">
+                        {iv.platform && (
+                          <p>
+                            <strong className="text-gray-400">{msgT.platformLabel}:</strong>{' '}
+                            {iv.platform}
+                          </p>
+                        )}
+                        {iv.meeting_url && (
+                          <p className="break-all">
+                            <strong className="text-gray-400">{msgT.meetingLinkLabel}:</strong>{' '}
+                            {iv.meeting_url}
+                          </p>
+                        )}
+                      </div>
+
+                      {iv.meeting_url && (
+                        <a
+                          href={iv.meeting_url}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-gradient-to-r from-purple-600 to-indigo-600 text-white font-semibold text-xs hover:opacity-95 transition shrink-0"
+                        >
+                          <span>{msgT.openMeetingBtn}</span>
+                          <ExternalLink className="w-3.5 h-3.5" />
+                        </a>
+                      )}
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        ) : (
+          <div className="p-6 rounded-xl bg-white/5 border border-purple-500/15 text-center space-y-1.5">
+            <h3 className="text-sm font-bold text-white">{msgT.emptyInterviewsTitle}</h3>
+            <p className="text-xs text-gray-400 max-w-md mx-auto">{msgT.emptyInterviewsDesc}</p>
+          </div>
+        )}
       </div>
 
       {/* Conversas diretas entre recrutadores e candidato */}
