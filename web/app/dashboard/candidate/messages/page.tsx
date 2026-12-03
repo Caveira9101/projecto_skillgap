@@ -1,38 +1,36 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useState, useRef, useCallback } from 'react';
 import {
-  Bell,
-  CheckCheck,
-  MailOpen,
-  Sparkles,
   MessageSquare,
   Send,
-  UserCheck,
-  RefreshCw,
-  AlertCircle,
+  Search,
+  Check,
+  CheckCheck,
   Pencil,
   Trash2,
-  Check,
   X,
-  Calendar,
-  MapPin,
-  Video,
+  Sparkles,
+  RefreshCw,
+  AlertCircle,
   Building2,
-  ExternalLink
+  Clock
 } from 'lucide-react';
 import { useDashboardLang } from '../layout';
 import { supabase } from '@/lib/supabase/client';
 
-interface NotificationItem {
-  id: string;
-  title: string;
-  body: string;
-  is_read: boolean;
-  created_at?: string;
+interface RecruiterThread {
+  threadId: string;
+  senderUserId: string;
+  recruiterName: string;
+  subjectLabel: string;
+  lastMessage: string;
+  lastTime: string;
+  lastTimestamp: number;
+  unreadCount: number;
 }
 
-interface ChatMessageItem {
+interface CandidateChatMsg {
   id: string;
   candidate_user_id: string;
   sender_user_id: string;
@@ -41,21 +39,8 @@ interface ChatMessageItem {
   subject: string | null;
   message_text: string;
   is_read: boolean;
-  created_at?: string;
+  created_at: string;
   edited?: boolean;
-}
-
-interface CandidateInterviewItem {
-  id: string;
-  company_name: string;
-  job_title: string;
-  scheduled_at: string;
-  interviewer: string;
-  mode: 'presencial' | 'online' | string;
-  location: string;
-  platform: string;
-  meeting_url: string;
-  status: string;
 }
 
 interface ContextMenuState {
@@ -64,311 +49,226 @@ interface ContextMenuState {
   y: number;
 }
 
-const MESSAGES_TEXTS: Record<string, any> = {
+const CAND_MSG_TEXTS: Record<string, any> = {
   en: {
-    title: "Messages & Notifications",
-    subtitle: "Chat directly with recruiters and track application updates, interviews, and platform alerts.",
-    markAllReadBtn: "Mark All as Read",
-    refreshBtn: "Refresh",
-    unreadBadge: "Unread",
-    readBadge: "Read",
-    markReadBtn: "Mark as Read",
-    interviewsSectionTitle: "Scheduled Interviews",
-    interviewsSectionSubtitle: "Interviews scheduled by companies for your profile, including mode, location, or meeting link.",
-    emptyInterviewsTitle: "No interviews scheduled yet",
-    emptyInterviewsDesc: "When a company schedules an interview for you, the company, role, date/time, mode, and access details will appear here.",
-    companyLabel: "Company",
-    roleLabel: "Role",
-    dateTimeLabel: "Date & Time",
-    interviewerLabel: "Interviewer",
-    modeLabel: "Mode",
-    modePresencial: "In-Person",
-    modeOnline: "Online",
-    locationLabel: "Location / Address",
-    platformLabel: "Platform",
-    meetingLinkLabel: "Meeting Link",
-    openMeetingBtn: "Join / Open Link",
-    chatSectionTitle: "Recruiter Conversations",
-    chatSectionSubtitle: "Direct messages between recruiters and you, stored in Supabase.",
-    recruiterBadge: "Recruiter",
-    youBadge: "You",
-    editedBadge: "Edited",
-    contextHint: "Click a sent message and right-click to edit or delete.",
-    editOption: "Edit Message",
-    deleteOption: "Delete Message",
-    saveEditBtn: "Save Edit",
-    cancelEditBtn: "Cancel",
-    replyPlaceholder: "Write a reply to the recruiter...",
-    sendReplyBtn: "Send Message",
-    sendingBtn: "Sending...",
-    emptyChatTitle: "No recruiter conversations yet",
-    emptyChatDesc: "When a recruiter reaches out to you, your conversation history and replies will appear here.",
-    notificationsSectionTitle: "Notifications & Alerts",
-    emptyTitle: "No messages or notifications yet",
-    emptyDesc: "Updates regarding your profile, applications, and company activity will appear here.",
-    aiTipTitle: "SkillGap Notification & Chat Center",
-    aiTipText: "Reply promptly to recruiters and check interviews and notifications regularly so you do not miss opportunities.",
-    sendError: "Could not send message. Please check your connection or Supabase table permissions.",
-    updateError: "Could not update message in Supabase.",
-    deleteError: "Could not delete message from Supabase."
+    title: 'Messages',
+    subtitle: 'Direct chat with recruiters and companies in real time.',
+    searchPlaceholder: 'Search recruiter or topic...',
+    refreshBtn: 'Refresh',
+    emptyThreadsTitle: 'No recruiter messages yet',
+    emptyThreadsDesc: 'When a recruiter or company messages you, the conversation will appear here.',
+    selectThreadTitle: 'Select a conversation',
+    selectThreadDesc: 'Choose a recruiter on the left panel to read messages and reply.',
+    recruiterBadge: 'Recruiter',
+    youBadge: 'You',
+    editedBadge: 'Edited',
+    typingIndicator: 'Drafting reply...',
+    quickRepliesLabel: 'Quick replies',
+    quickAvailable: 'Thank you! I am available for an interview this week.',
+    quickThanks: 'Thanks for reaching out. I have reviewed the details and would love to proceed.',
+    quickQuestions: 'Thank you for the message. Could you share more details about the role?',
+    replyPlaceholder: 'Write a reply to the recruiter...',
+    sendBtn: 'Send',
+    sendingBtn: 'Sending...',
+    editOption: 'Edit Message',
+    deleteOption: 'Delete Message',
+    saveEditBtn: 'Save',
+    cancelBtn: 'Cancel',
+    sendError: 'Could not send message. Check your connection or Supabase table permissions.',
+    updateError: 'Could not update message in Supabase.',
+    deleteError: 'Could not delete message from Supabase.',
+    aiTipTitle: 'Candidate Messenger Tip',
+    aiTipText: 'Keep replies clear and timely so recruiters can coordinate interviews smoothly.'
   },
   pt: {
-    title: "Mensagens & Notificações",
-    subtitle: "Conversa diretamente com recrutadores e acompanha entrevistas, candidaturas e alertas.",
-    markAllReadBtn: "Marcar Todas como Lidas",
-    refreshBtn: "Atualizar",
-    unreadBadge: "Por Ler",
-    readBadge: "Lida",
-    markReadBtn: "Marcar como Lida",
-    interviewsSectionTitle: "Entrevistas Agendadas",
-    interviewsSectionSubtitle: "Entrevistas agendadas por empresas para o teu perfil, com modalidade, local ou link.",
-    emptyInterviewsTitle: "Ainda não tens entrevistas agendadas",
-    emptyInterviewsDesc: "Quando uma empresa agendar uma entrevista para ti, verás aqui a empresa, cargo, data/hora, modalidade e local ou link.",
-    companyLabel: "Empresa",
-    roleLabel: "Cargo",
-    dateTimeLabel: "Data e Hora",
-    interviewerLabel: "Entrevistador",
-    modeLabel: "Modalidade",
-    modePresencial: "Presencial",
-    modeOnline: "Online",
-    locationLabel: "Local / Endereço",
-    platformLabel: "Plataforma",
-    meetingLinkLabel: "Link da Entrevista",
-    openMeetingBtn: "Abrir Link",
-    chatSectionTitle: "Conversas com Recrutadores",
-    chatSectionSubtitle: "Mensagens diretas entre recrutadores e o teu perfil, guardadas no Supabase.",
-    recruiterBadge: "Recrutador",
-    youBadge: "Tu",
-    editedBadge: "Editada",
-    contextHint: "Clica numa mensagem enviada e clica com o botão direito para editar ou apagar.",
-    editOption: "Editar Mensagem",
-    deleteOption: "Apagar Mensagem",
-    saveEditBtn: "Guardar Edição",
-    cancelEditBtn: "Cancelar",
-    replyPlaceholder: "Escreve uma resposta para o recrutador...",
-    sendReplyBtn: "Enviar Mensagem",
-    sendingBtn: "A enviar...",
-    emptyChatTitle: "Ainda sem conversas com recrutadores",
-    emptyChatDesc: "Quando um recrutador entrar em contacto contigo, o histórico da conversa e as tuas respostas aparecerão aqui.",
-    notificationsSectionTitle: "Notificações & Alertas",
-    emptyTitle: "Ainda sem mensagens ou notificações",
-    emptyDesc: "As novidades sobre o teu perfil, candidaturas e atividade de empresas aparecerão aqui.",
-    aiTipTitle: "Centro de Mensagens e Notificações SkillGap",
-    aiTipText: "Responde aos recrutadores e consulta as entrevistas e notificações com frequência para não perderes convites.",
-    sendError: "Não foi possível enviar a mensagem. Verifica a ligação ou as políticas da tabela no Supabase.",
-    updateError: "Não foi possível editar a mensagem no Supabase.",
-    deleteError: "Não foi possível apagar a mensagem no Supabase."
+    title: 'Mensagens',
+    subtitle: 'Conversa direta com recrutadores e empresas em tempo real.',
+    searchPlaceholder: 'Pesquisar recrutador ou assunto...',
+    refreshBtn: 'Atualizar',
+    emptyThreadsTitle: 'Ainda sem mensagens de recrutadores',
+    emptyThreadsDesc: 'Quando um recrutador ou empresa enviar mensagem, a conversa aparecerá aqui.',
+    selectThreadTitle: 'Seleciona uma conversa',
+    selectThreadDesc: 'Escolhe um recrutador na coluna esquerda para ler e responder.',
+    recruiterBadge: 'Recrutador',
+    youBadge: 'Tu',
+    editedBadge: 'Editada',
+    typingIndicator: 'A escrever resposta...',
+    quickRepliesLabel: 'Respostas rápidas',
+    quickAvailable: 'Obrigado! Tenho disponibilidade para entrevista esta semana.',
+    quickThanks: 'Obrigado pelo contacto. Analisei os detalhes e gostaria de avançar.',
+    quickQuestions: 'Obrigado pela mensagem. Podem partilhar mais detalhes sobre a vaga?',
+    replyPlaceholder: 'Escreve uma resposta para o recrutador...',
+    sendBtn: 'Enviar',
+    sendingBtn: 'A enviar...',
+    editOption: 'Editar Mensagem',
+    deleteOption: 'Apagar Mensagem',
+    saveEditBtn: 'Guardar',
+    cancelBtn: 'Cancelar',
+    sendError: 'Não foi possível enviar a mensagem. Verifica a ligação ou as políticas no Supabase.',
+    updateError: 'Não foi possível atualizar a mensagem no Supabase.',
+    deleteError: 'Não foi possível apagar a mensagem no Supabase.',
+    aiTipTitle: 'Dica de Mensagens do Candidato',
+    aiTipText: 'Responde de forma clara e rápida para facilitar o agendamento de entrevistas com as empresas.'
   },
   es: {
-    title: "Mensajes y Notificaciones",
-    subtitle: "Chatea directamente con reclutadores y sigue entrevistas, postulaciones y avisos.",
-    markAllReadBtn: "Marcar Todas como Leídas",
-    refreshBtn: "Actualizar",
-    unreadBadge: "No Leída",
-    readBadge: "Leída",
-    markReadBtn: "Marcar como Leída",
-    interviewsSectionTitle: "Entrevistas Programadas",
-    interviewsSectionSubtitle: "Entrevistas programadas por empresas para tu perfil, con modalidad, lugar o enlace.",
-    emptyInterviewsTitle: "Aún no tienes entrevistas programadas",
-    emptyInterviewsDesc: "Cuando una empresa programe una entrevista para ti, verás aquí la empresa, puesto, fecha/hora, modalidad y lugar o enlace.",
-    companyLabel: "Empresa",
-    roleLabel: "Cargo / Puesto",
-    dateTimeLabel: "Fecha y Hora",
-    interviewerLabel: "Entrevistador",
-    modeLabel: "Modalidad",
-    modePresencial: "Presencial",
-    modeOnline: "Online",
-    locationLabel: "Lugar / Dirección",
-    platformLabel: "Plataforma",
-    meetingLinkLabel: "Enlace de la Entrevista",
-    openMeetingBtn: "Abrir Enlace",
-    chatSectionTitle: "Conversaciones con Reclutadores",
-    chatSectionSubtitle: "Mensajes directos entre reclutadores y tú, guardados en Supabase.",
-    recruiterBadge: "Reclutador",
-    youBadge: "Tú",
-    editedBadge: "Editado",
-    contextHint: "Haz clic en un mensaje enviado y clic derecho para editar o eliminar.",
-    editOption: "Editar Mensaje",
-    deleteOption: "Eliminar Mensaje",
-    saveEditBtn: "Guardar Cambio",
-    cancelEditBtn: "Cancelar",
-    replyPlaceholder: "Escribe una respuesta para el reclutador...",
-    sendReplyBtn: "Enviar Mensaje",
-    sendingBtn: "Enviando...",
-    emptyChatTitle: "Aún no hay conversaciones con reclutadores",
-    emptyChatDesc: "Cuando un reclutador se ponga en contacto contigo, el chat y tus respuestas aparecerán aquí.",
-    notificationsSectionTitle: "Notificaciones y Avisos",
-    emptyTitle: "Aún no hay mensajes ni notificaciones",
-    emptyDesc: "Aquí aparecerán las novedades de tu perfil, postulaciones y actividad de empresas.",
-    aiTipTitle: "Centro de Mensajes y Notificaciones SkillGap",
-    aiTipText: "Responde a los reclutadores y revisa entrevistas y notificaciones con regularidad para no perder invitaciones.",
-    sendError: "No se pudo enviar el mensaje. Revisa la conexión o los permisos de Supabase.",
-    updateError: "No se pudo actualizar el mensaje en Supabase.",
-    deleteError: "No se pudo eliminar el mensaje en Supabase."
+    title: 'Mensajes',
+    subtitle: 'Chat directo con reclutadores y empresas en tiempo real.',
+    searchPlaceholder: 'Buscar reclutador o tema...',
+    refreshBtn: 'Actualizar',
+    emptyThreadsTitle: 'Aún no hay mensajes de reclutadores',
+    emptyThreadsDesc: 'Cuando un reclutador o empresa te escriba, verás la conversación aquí.',
+    selectThreadTitle: 'Selecciona una conversación',
+    selectThreadDesc: 'Elige un reclutador a la izquierda para leer y responder.',
+    recruiterBadge: 'Reclutador',
+    youBadge: 'Tú',
+    editedBadge: 'Editado',
+    typingIndicator: 'Escribiendo respuesta...',
+    quickRepliesLabel: 'Respuestas rápidas',
+    quickAvailable: '¡Gracias! Tengo disponibilidad para entrevista esta semana.',
+    quickThanks: 'Gracias por escribir. Revisé los detalles y me gustaría avanzar.',
+    quickQuestions: 'Gracias por el mensaje. ¿Podrían compartir más detalles del puesto?',
+    replyPlaceholder: 'Escribe una respuesta para el reclutador...',
+    sendBtn: 'Enviar',
+    sendingBtn: 'Enviando...',
+    editOption: 'Editar Mensaje',
+    deleteOption: 'Eliminar Mensaje',
+    saveEditBtn: 'Guardar',
+    cancelBtn: 'Cancelar',
+    sendError: 'No se pudo enviar el mensaje. Revisa la conexión o los permisos en Supabase.',
+    updateError: 'No se pudo actualizar el mensaje en Supabase.',
+    deleteError: 'No se pudo eliminar el mensaje en Supabase.',
+    aiTipTitle: 'Consejo de Mensajería',
+    aiTipText: 'Responde con claridad y agilidad para coordinar entrevistas fácilmente.'
   },
   fr: {
-    title: "Messages & Notifications",
-    subtitle: "Échangez directement avec les recruteurs et suivez vos entretiens, candidatures et alertes.",
-    markAllReadBtn: "Tout Marquer comme Lu",
-    refreshBtn: "Actualiser",
-    unreadBadge: "Non Lu",
-    readBadge: "Lu",
-    markReadBtn: "Marquer comme Lu",
-    interviewsSectionTitle: "Entretiens Planifiés",
-    interviewsSectionSubtitle: "Entretiens planifiés par des entreprises pour votre profil, avec modalité, lieu ou lien.",
-    emptyInterviewsTitle: "Aucun entretien planifié pour l'instant",
-    emptyInterviewsDesc: "Lorsqu'une entreprise planifie un entretien pour vous, l'entreprise, le poste, la date/heure, la modalité et le lieu ou lien apparaîtront ici.",
-    companyLabel: "Entreprise",
-    roleLabel: "Poste",
-    dateTimeLabel: "Date et Heure",
-    interviewerLabel: "Intervieweur",
-    modeLabel: "Modalité",
-    modePresencial: "Présentiel",
-    modeOnline: "En ligne",
-    locationLabel: "Lieu / Adresse",
-    platformLabel: "Plateforme",
-    meetingLinkLabel: "Lien de l'Entretien",
-    openMeetingBtn: "Ouvrir le Lien",
-    chatSectionTitle: "Conversations avec les Recruteurs",
-    chatSectionSubtitle: "Messages directs entre les recruteurs et vous, enregistrés dans Supabase.",
-    recruiterBadge: "Recruteur",
-    youBadge: "Vous",
-    editedBadge: "Modifié",
-    contextHint: "Cliquez sur un message envoyé puis clic droit pour modifier ou supprimer.",
-    editOption: "Modifier le Message",
-    deleteOption: "Supprimer le Message",
-    saveEditBtn: "Enregistrer",
-    cancelEditBtn: "Annuler",
-    replyPlaceholder: "Écrivez une réponse au recruteur...",
-    sendReplyBtn: "Envoyer le Message",
-    sendingBtn: "Envoi...",
-    emptyChatTitle: "Aucune conversation avec un recruteur pour l'instant",
-    emptyChatDesc: "Lorsqu'un recruteur vous contacte, l'historique des échanges et vos réponses s'afficheront ici.",
-    notificationsSectionTitle: "Notifications & Alertes",
-    emptyTitle: "Aucun message ou notification pour l'instant",
-    emptyDesc: "Les alertes liées à votre profil, vos candidatures et les entreprises s'afficheront ici.",
-    aiTipTitle: "Centre de Messagerie et Notifications SkillGap",
-    aiTipText: "Répondez rapidement aux recruteurs et consultez vos entretiens et notifications pour ne manquer aucune invitation.",
-    sendError: "Impossible d'envoyer le message. Vérifiez la connexion ou les règles Supabase.",
-    updateError: "Impossible de modifier le message dans Supabase.",
-    deleteError: "Impossible de supprimer le message dans Supabase."
+    title: 'Messages',
+    subtitle: 'Messagerie directe avec les recruteurs et entreprises en temps réel.',
+    searchPlaceholder: 'Rechercher recruteur ou sujet...',
+    refreshBtn: 'Actualiser',
+    emptyThreadsTitle: 'Aucun message de recruteur pour le moment',
+    emptyThreadsDesc: 'Lorsqu’un recruteur vous écrit, la conversation s’affichera ici.',
+    selectThreadTitle: 'Sélectionnez une conversation',
+    selectThreadDesc: 'Choisissez un recruteur à gauche pour lire et répondre.',
+    recruiterBadge: 'Recruteur',
+    youBadge: 'Vous',
+    editedBadge: 'Modifié',
+    typingIndicator: 'Rédaction en cours...',
+    quickRepliesLabel: 'Réponses rapides',
+    quickAvailable: 'Merci ! Je suis disponible pour un entretien cette semaine.',
+    quickThanks: 'Merci pour votre message. J’ai bien pris connaissance des détails et souhaite avancer.',
+    quickQuestions: 'Merci pour ce message. Pourriez-vous partager plus de détails sur le poste ?',
+    replyPlaceholder: 'Écrivez une réponse au recruteur...',
+    sendBtn: 'Envoyer',
+    sendingBtn: 'Envoi...',
+    editOption: 'Modifier le Message',
+    deleteOption: 'Supprimer le Message',
+    saveEditBtn: 'Enregistrer',
+    cancelBtn: 'Annuler',
+    sendError: 'Impossible d’envoyer le message. Vérifiez Supabase et les droits d’accès.',
+    updateError: 'Impossible de modifier le message dans Supabase.',
+    deleteError: 'Impossible de supprimer le message dans Supabase.',
+    aiTipTitle: 'Conseil Messagerie Candidat',
+    aiTipText: 'Répondez clairement et rapidement pour faciliter la planification des entretiens.'
   },
   de: {
-    title: "Nachrichten & Benachrichtigungen",
-    subtitle: "Chatten Sie direkt mit Recruitern und verfolgen Sie Interviews, Bewerbungen und Hinweise.",
-    markAllReadBtn: "Alle als gelesen markieren",
-    refreshBtn: "Aktualisieren",
-    unreadBadge: "Ungelesen",
-    readBadge: "Gelesen",
-    markReadBtn: "Als gelesen markieren",
-    interviewsSectionTitle: "Geplante Interviews",
-    interviewsSectionSubtitle: "Von Unternehmen für Ihr Profil geplante Interviews inkl. Format, Ort oder Meeting-Link.",
-    emptyInterviewsTitle: "Noch keine Interviews geplant",
-    emptyInterviewsDesc: "Sobald ein Unternehmen ein Interview für Sie plant, erscheinen hier Unternehmen, Rolle, Datum/Uhrzeit, Format und Ort oder Link.",
-    companyLabel: "Unternehmen",
-    roleLabel: "Position",
-    dateTimeLabel: "Datum & Uhrzeit",
-    interviewerLabel: "Interviewer",
-    modeLabel: "Format",
-    modePresencial: "Vor Ort",
-    modeOnline: "Online",
-    locationLabel: "Ort / Adresse",
-    platformLabel: "Plattform",
-    meetingLinkLabel: "Meeting-Link",
-    openMeetingBtn: "Link Öffnen",
-    chatSectionTitle: "Unterhaltungen mit Recruitern",
-    chatSectionSubtitle: "Direktnachrichten zwischen Recruitern und Ihnen, gespeichert in Supabase.",
-    recruiterBadge: "Recruiter",
-    youBadge: "Sie",
-    editedBadge: "Bearbeitet",
-    contextHint: "Klicken Sie auf eine gesendete Nachricht und machen Sie einen Rechtsklick zum Bearbeiten oder Löschen.",
-    editOption: "Nachricht bearbeiten",
-    deleteOption: "Nachricht löschen",
-    saveEditBtn: "Änderung speichern",
-    cancelEditBtn: "Abbrechen",
-    replyPlaceholder: "Antwort an den Recruiter schreiben...",
-    sendReplyBtn: "Nachricht senden",
-    sendingBtn: "Wird gesendet...",
-    emptyChatTitle: "Noch keine Unterhaltungen mit Recruitern",
-    emptyChatDesc: "Sobald ein Recruiter Kontakt aufnimmt, erscheinen Verlauf und Antworten hier.",
-    notificationsSectionTitle: "Benachrichtigungen & Hinweise",
-    emptyTitle: "Noch keine Nachrichten oder Benachrichtigungen",
-    emptyDesc: "Hinweise zu Ihrem Profil, Ihren Bewerbungen und Unternehmensaktivitäten erscheinen hier.",
-    aiTipTitle: "SkillGap Nachrichten- & Benachrichtigungscenter",
-    aiTipText: "Antworten Sie Recruitern zeitnah und prüfen Sie Interviews und Benachrichtigungen regelmäßig.",
-    sendError: "Nachricht konnte nicht gesendet werden. Prüfen Sie Verbindung oder Supabase-Rechte.",
-    updateError: "Nachricht konnte in Supabase nicht aktualisiert werden.",
-    deleteError: "Nachricht konnte in Supabase nicht gelöscht werden."
+    title: 'Nachrichten',
+    subtitle: 'Direkter Chat mit Recruitern und Unternehmen in Echtzeit.',
+    searchPlaceholder: 'Recruiter oder Thema suchen...',
+    refreshBtn: 'Aktualisieren',
+    emptyThreadsTitle: 'Noch keine Nachrichten von Recruitern',
+    emptyThreadsDesc: 'Sobald ein Recruiter schreibt, erscheint die Unterhaltung hier.',
+    selectThreadTitle: 'Unterhaltung auswählen',
+    selectThreadDesc: 'Wählen Sie links einen Recruiter aus, um Nachrichten zu lesen und zu antworten.',
+    recruiterBadge: 'Recruiter',
+    youBadge: 'Sie',
+    editedBadge: 'Bearbeitet',
+    typingIndicator: 'Antwort wird verfasst...',
+    quickRepliesLabel: 'Schnellantworten',
+    quickAvailable: 'Vielen Dank! Ich habe diese Woche Zeit für ein Interview.',
+    quickThanks: 'Danke für die Nachricht. Ich habe die Details geprüft und möchte gerne fortfahren.',
+    quickQuestions: 'Danke für die Nachricht. Könnten Sie mehr Details zur Position teilen?',
+    replyPlaceholder: 'Antwort an den Recruiter schreiben...',
+    sendBtn: 'Senden',
+    sendingBtn: 'Wird gesendet...',
+    editOption: 'Nachricht bearbeiten',
+    deleteOption: 'Nachricht löschen',
+    saveEditBtn: 'Speichern',
+    cancelBtn: 'Abbrechen',
+    sendError: 'Nachricht konnte nicht gesendet werden. Supabase-Rechte prüfen.',
+    updateError: 'Nachricht konnte in Supabase nicht aktualisiert werden.',
+    deleteError: 'Nachricht konnte in Supabase nicht gelöscht werden.',
+    aiTipTitle: 'Tipp für Kandidaten-Nachrichten',
+    aiTipText: 'Antworten Sie zeitnah und klar, damit Gespräche reibungslos geplant werden können.'
   },
   ar: {
-    title: "الرسائل والإشعارات",
-    subtitle: "تواصل مباشرة مع مسؤولي التوظيف وتابع المقابلات وطلبات التوظيف والتنبيهات.",
-    markAllReadBtn: "تحديد الكل كمقروء",
-    refreshBtn: "تحديث",
-    unreadBadge: "غير مقروء",
-    readBadge: "مقروء",
-    markReadBtn: "تحديد كمقروء",
-    interviewsSectionTitle: "المقابلات المجدولة",
-    interviewsSectionSubtitle: "المقابلات التي حددتها الشركات لملفك مع الطريقة والمكان أو الرابط.",
-    emptyInterviewsTitle: "لا توجد مقابلات مجدولة لك بعد",
-    emptyInterviewsDesc: "عندما تحدد شركة مقابلة لك ستظهر هنا الشركة والدور والتاريخ/الوقت والطريقة والمكان أو الرابط.",
-    companyLabel: "الشركة",
-    roleLabel: "الدور الوظيفي",
-    dateTimeLabel: "التاريخ والوقت",
-    interviewerLabel: "المحاور",
-    modeLabel: "الطريقة",
-    modePresencial: "حضوري",
-    modeOnline: "عن بُعد (أونلاين)",
-    locationLabel: "المكان / العنوان",
-    platformLabel: "المنصة",
-    meetingLinkLabel: "رابط المقابلة",
-    openMeetingBtn: "فتح الرابط",
-    chatSectionTitle: "المحادثات مع مسؤولي التوظيف",
-    chatSectionSubtitle: "رسائل مباشرة بين مسؤولي التوظيف وحسابك محفوظة في Supabase.",
-    recruiterBadge: "مسؤول توظيف",
-    youBadge: "أنت",
-    editedBadge: "معدّلة",
-    contextHint: "انقر على رسالة أرسلتها ثم انقر بالزر الأيمن للتعديل أو الحذف.",
-    editOption: "تعديل الرسالة",
-    deleteOption: "حذف الرسالة",
-    saveEditBtn: "حفظ التعديل",
-    cancelEditBtn: "إلغاء",
-    replyPlaceholder: "اكتب رداً لمسؤول التوظيف...",
-    sendReplyBtn: "إرسال الرسالة",
-    sendingBtn: "جاري الإرسال...",
-    emptyChatTitle: "لا توجد محادثات مع مسؤولي التوظيف بعد",
-    emptyChatDesc: "عندما يتواصل معك مسؤول توظيف ستظهر المحادثة وردودك هنا.",
-    notificationsSectionTitle: "الإشعارات والتنبيهات",
-    emptyTitle: "لا توجد رسائل أو إشعارات بعد",
-    emptyDesc: "ستظهر هنا التحديثات المتعلقة بملفك الشخصي وطلبات التوظيف ونشاط الشركات.",
-    aiTipTitle: "مركز الرسائل والإشعارات SkillGap",
-    aiTipText: "ردّ على مسؤولي التوظيف وتابع المقابلات والإشعارات باستمرار حتى لا تفوتك الفرص.",
-    sendError: "تعذر إرسال الرسالة. تحقق من الاتصال أو صلاحيات الجدول في Supabase.",
-    updateError: "تعذر تحديث الرسالة في Supabase.",
-    deleteError: "تعذر حذف الرسالة من Supabase."
+    title: 'الرسائل',
+    subtitle: 'محادثة مباشرة مع مسؤولي التوظيف والشركات في الوقت الفعلي.',
+    searchPlaceholder: 'ابحث عن مسؤول توظيف أو موضوع...',
+    refreshBtn: 'تحديث',
+    emptyThreadsTitle: 'لا توجد رسائل من مسؤولي التوظيف بعد',
+    emptyThreadsDesc: 'عندما يراسلك مسؤول توظيف ستظهر المحادثة هنا.',
+    selectThreadTitle: 'اختر محادثة',
+    selectThreadDesc: 'اختر مسؤول توظيف من القائمة اليسرى لقراءة الرسائل والرد.',
+    recruiterBadge: 'مسؤول توظيف',
+    youBadge: 'أنت',
+    editedBadge: 'معدّلة',
+    typingIndicator: 'جاري كتابة الرد...',
+    quickRepliesLabel: 'ردود سريعة',
+    quickAvailable: 'شكراً لك! أنا متاح لإجراء مقابلة هذا الأسبوع.',
+    quickThanks: 'شكراً لتواصلك. اطلعت على التفاصيل وأرغب في المتابعة.',
+    quickQuestions: 'شكراً على الرسالة. هل يمكن مشاركة مزيد من التفاصيل حول الدور الوظيفي؟',
+    replyPlaceholder: 'اكتب رداً لمسؤول التوظيف...',
+    sendBtn: 'إرسال',
+    sendingBtn: 'جاري الإرسال...',
+    editOption: 'تعديل الرسالة',
+    deleteOption: 'حذف الرسالة',
+    saveEditBtn: 'حفظ',
+    cancelBtn: 'إلغاء',
+    sendError: 'تعذر إرسال الرسالة. تحقق من الاتصال أو صلاحيات Supabase.',
+    updateError: 'تعذر تحديث الرسالة في Supabase.',
+    deleteError: 'تعذر حذف الرسالة من Supabase.',
+    aiTipTitle: 'نصيحة مراسلة المرشح',
+    aiTipText: 'ردّ بوضوح وبسرعة لتسهيل تنسيق مواعيد المقابلات.'
   }
 };
 
+function formatMsgTime(iso?: string): string {
+  if (!iso) return '';
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return iso.slice(11, 16) || '';
+  const now = new Date();
+  const sameDay =
+    d.getFullYear() === now.getFullYear() &&
+    d.getMonth() === now.getMonth() &&
+    d.getDate() === now.getDate();
+  if (sameDay) {
+    return d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+  }
+  return d.toLocaleDateString([], { month: 'short', day: 'numeric' });
+}
+
 export default function CandidateMessagesPage() {
   const { lang, candidate, refreshCandidate } = useDashboardLang();
-  const msgT = MESSAGES_TEXTS[lang] || MESSAGES_TEXTS['en'];
+  const txt = CAND_MSG_TEXTS[lang] || CAND_MSG_TEXTS['en'];
   const isRtl = lang === 'ar';
 
   const [userId, setUserId] = useState<string | null>(null);
   const [candidateName, setCandidateName] = useState<string>('Candidate');
-  const [items, setItems] = useState<NotificationItem[]>([]);
-  const [messages, setMessages] = useState<ChatMessageItem[]>([]);
-  const [interviews, setInterviews] = useState<CandidateInterviewItem[]>([]);
+  const [messages, setMessages] = useState<CandidateChatMsg[]>([]);
+  const [selectedThreadKey, setSelectedThreadKey] = useState<string | null>(null);
+  const [searchQuery, setSearchQuery] = useState('');
   const [replyText, setReplyText] = useState('');
-  const [sendingMsg, setSendingMsg] = useState(false);
-  const [loadingData, setLoadingData] = useState(false);
-  const [chatError, setChatError] = useState<string | null>(null);
+  const [sending, setSending] = useState(false);
+  const [loading, setLoading] = useState(false);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
-  const [selectedMessageId, setSelectedMessageId] = useState<string | null>(null);
+  const [selectedMsgId, setSelectedMsgId] = useState<string | null>(null);
   const [contextMenu, setContextMenu] = useState<ContextMenuState | null>(null);
-  const [editingMessageId, setEditingMessageId] = useState<string | null>(null);
+  const [editingMsgId, setEditingMsgId] = useState<string | null>(null);
   const [editingText, setEditingText] = useState('');
   const [savingEdit, setSavingEdit] = useState(false);
+
+  const endRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
     const closeMenu = () => setContextMenu(null);
@@ -376,105 +276,50 @@ export default function CandidateMessagesPage() {
     return () => window.removeEventListener('click', closeMenu);
   }, []);
 
-  const loadAllData = async (uid: string, currentName?: string) => {
-    setLoadingData(true);
-    try {
-      const { data: notifData, error: notifErr } = await supabase
-        .from('notifications')
-        .select('*')
-        .eq('user_id', uid)
-        .order('created_at', { ascending: false });
+  const loadMessages = useCallback(
+    async (uid: string, currentName?: string) => {
+      setLoading(true);
+      try {
+        const { data, error } = await supabase
+          .from('candidate_messages')
+          .select('*')
+          .eq('candidate_user_id', uid)
+          .order('created_at', { ascending: true });
 
-      if (!notifErr && Array.isArray(notifData)) {
-        setItems(
-          notifData.map((n: any) => ({
-            id: String(n.id),
-            title: n.title || '',
-            body: n.body || n.message || '',
-            is_read: Boolean(n.is_read),
-            created_at: n.created_at?.slice(0, 16).replace('T', ' '),
-          }))
-        );
-      }
-
-      const { data: chatData, error: chatErr } = await supabase
-        .from('candidate_messages')
-        .select('*')
-        .eq('candidate_user_id', uid)
-        .order('created_at', { ascending: true });
-
-      if (!chatErr && Array.isArray(chatData)) {
-        setMessages(
-          chatData.map((m: any) => ({
+        if (!error && Array.isArray(data)) {
+          const mapped: CandidateChatMsg[] = data.map((m: any) => ({
             id: String(m.id),
             candidate_user_id: String(m.candidate_user_id),
             sender_user_id: String(m.sender_user_id),
             sender_role: m.sender_role === 'recruiter' ? 'recruiter' : 'candidate',
             sender_name:
               m.sender_name ||
-              (m.sender_role === 'recruiter' ? msgT.recruiterBadge : currentName || candidateName),
+              (m.sender_role === 'recruiter'
+                ? txt.recruiterBadge
+                : currentName || candidateName),
             subject: m.subject || null,
             message_text: m.message_text || '',
             is_read: Boolean(m.is_read),
-            created_at: m.created_at?.slice(0, 16).replace('T', ' '),
-          }))
-        );
-      }
+            created_at: m.created_at || new Date().toISOString()
+          }));
+          setMessages(mapped);
 
-      const { data: intData, error: intErr } = await supabase
-        .from('interviews')
-        .select('*')
-        .eq('candidate_id', uid)
-        .order('scheduled_at', { ascending: true });
-
-      if (!intErr && Array.isArray(intData)) {
-        const companyIds = Array.from(
-          new Set(
-            intData
-              .map((row: any) => row.company_id)
-              .filter((cid: any) => Boolean(cid) && !intData.find((r: any) => r.company_id === cid && r.company_name))
-          )
-        );
-
-        const companyMap = new Map<string, string>();
-        if (companyIds.length > 0) {
-          const { data: compRows } = await supabase
-            .from('companies')
-            .select('id,name')
-            .in('id', companyIds);
-          for (const comp of (compRows as any[]) || []) {
-            if (comp.id && comp.name) companyMap.set(String(comp.id), String(comp.name));
+          if (!selectedThreadKey && mapped.length > 0) {
+            const firstRecruiter = mapped.find((m) => m.sender_role === 'recruiter') || mapped[0];
+            setSelectedThreadKey(firstRecruiter.sender_user_id);
           }
         }
-
-        setInterviews(
-          intData.map((row: any) => ({
-            id: String(row.id),
-            company_name:
-              row.company_name?.trim() ||
-              (row.company_id ? companyMap.get(String(row.company_id)) || '' : '') ||
-              msgT.companyLabel,
-            job_title: row.job_title || msgT.roleLabel,
-            scheduled_at: row.scheduled_at || '',
-            interviewer: row.interviewer || 'HR Team',
-            mode: row.mode === 'presencial' ? 'presencial' : 'online',
-            location: row.location || '',
-            platform: row.platform || '',
-            meeting_url: row.meeting_url || '',
-            status: row.status || 'scheduled',
-          }))
-        );
+      } catch {
+        // Mantém estado atual
+      } finally {
+        setLoading(false);
       }
-    } catch {
-      // Mantém estado atual em caso de falha transitória
-    } finally {
-      setLoadingData(false);
-    }
-  };
+    },
+    [candidateName, selectedThreadKey, txt.recruiterBadge]
+  );
 
   useEffect(() => {
     let active = true;
-
     async function init() {
       const { data: authData } = await supabase.auth.getUser();
       const uid = authData?.user?.id;
@@ -488,117 +333,132 @@ export default function CandidateMessagesPage() {
 
       setUserId(uid);
       setCandidateName(resolvedName);
-      await loadAllData(uid, resolvedName);
+      await loadMessages(uid, resolvedName);
     }
-
     init();
     return () => {
       active = false;
     };
-  }, [candidate?.fullName]);
+  }, [candidate?.fullName, loadMessages]);
 
-  const canModifyMessage = (m: ChatMessageItem) =>
-    Boolean(userId && m.sender_role === 'candidate' && m.sender_user_id === userId);
-
-  const handleMessageContextMenu = (
-    e: React.MouseEvent<HTMLDivElement>,
-    m: ChatMessageItem
-  ) => {
-    if (!canModifyMessage(m)) return;
-    e.preventDefault();
-    e.stopPropagation();
-    setSelectedMessageId(m.id);
-    setContextMenu({
-      messageId: m.id,
-      x: e.clientX,
-      y: e.clientY,
-    });
-  };
-
-  const handleStartEdit = (m: ChatMessageItem) => {
-    setContextMenu(null);
-    setSelectedMessageId(m.id);
-    setEditingMessageId(m.id);
-    setEditingText(m.message_text);
-    setChatError(null);
-  };
-
-  const handleCancelEdit = () => {
-    setEditingMessageId(null);
-    setEditingText('');
-  };
-
-  const handleSaveEdit = async (e: React.FormEvent, messageId: string) => {
-    e.preventDefault();
-    if (!userId || !editingText.trim() || savingEdit) return;
-
-    setSavingEdit(true);
-    setChatError(null);
-    const updatedText = editingText.trim();
-
-    try {
-      const { error } = await supabase
-        .from('candidate_messages')
-        .update({ message_text: updatedText })
-        .eq('id', messageId)
-        .eq('candidate_user_id', userId)
-        .eq('sender_user_id', userId);
-
-      if (error) throw error;
-
-      setMessages((prev) =>
-        prev.map((m) =>
-          m.id === messageId
-            ? { ...m, message_text: updatedText, edited: true }
-            : m
-        )
-      );
-      setEditingMessageId(null);
-      setEditingText('');
-    } catch {
-      setChatError(msgT.updateError);
-    } finally {
-      setSavingEdit(false);
-    }
-  };
-
-  const handleDeleteMessage = async (messageId: string) => {
+  useEffect(() => {
     if (!userId) return;
-    setContextMenu(null);
-    setChatError(null);
+    const channel = supabase
+      .channel(`cand-chat-rt-${userId}`)
+      .on(
+        'postgres_changes',
+        {
+          event: '*',
+          schema: 'public',
+          table: 'candidate_messages',
+          filter: `candidate_user_id=eq.${userId}`
+        },
+        () => {
+          loadMessages(userId);
+        }
+      )
+      .subscribe();
 
-    try {
-      const { data, error } = await supabase
+    return () => {
+      supabase.removeChannel(channel);
+    };
+  }, [userId, loadMessages]);
+
+  useEffect(() => {
+    if (!userId || !selectedThreadKey) return;
+    const unreadRecruiter = messages.filter(
+      (m) => m.sender_role === 'recruiter' && !m.is_read
+    );
+    if (unreadRecruiter.length === 0) return;
+
+    (async () => {
+      setMessages((prev) =>
+        prev.map((m) => (m.sender_role === 'recruiter' ? { ...m, is_read: true } : m))
+      );
+      await supabase
         .from('candidate_messages')
-        .delete()
-        .eq('id', messageId)
+        .update({ is_read: true })
         .eq('candidate_user_id', userId)
-        .eq('sender_user_id', userId)
-        .select('id');
+        .eq('sender_role', 'recruiter')
+        .eq('is_read', false);
+      await refreshCandidate();
+    })();
+  }, [userId, selectedThreadKey, messages, refreshCandidate]);
 
-      if (error || !data || data.length === 0) {
-        throw new Error(msgT.deleteError);
-      }
+  useEffect(() => {
+    endRef.current?.scrollIntoView({ behavior: 'smooth' });
+  }, [messages, selectedThreadKey]);
 
-      setMessages((prev) => prev.filter((m) => m.id !== messageId));
-      if (selectedMessageId === messageId) setSelectedMessageId(null);
-      if (editingMessageId === messageId) {
-        setEditingMessageId(null);
-        setEditingText('');
+  const threads: RecruiterThread[] = (() => {
+    const recruiterSenders = messages.filter((m) => m.sender_role === 'recruiter');
+    const grouped = new Map<string, RecruiterThread>();
+
+    for (const m of recruiterSenders) {
+      const key = m.sender_user_id || 'recruiter';
+      const ts = new Date(m.created_at).getTime() || 0;
+      const existing = grouped.get(key);
+      const unreadInc = !m.is_read ? 1 : 0;
+
+      if (!existing) {
+        grouped.set(key, {
+          threadId: key,
+          senderUserId: m.sender_user_id,
+          recruiterName: m.sender_name || txt.recruiterBadge,
+          subjectLabel: m.subject || txt.recruiterBadge,
+          lastMessage: m.message_text,
+          lastTime: formatMsgTime(m.created_at),
+          lastTimestamp: ts,
+          unreadCount: unreadInc
+        });
+      } else {
+        if (ts >= existing.lastTimestamp) {
+          existing.lastMessage = m.message_text;
+          existing.lastTime = formatMsgTime(m.created_at);
+          existing.lastTimestamp = ts;
+          if (m.subject) existing.subjectLabel = m.subject;
+        }
+        existing.unreadCount += unreadInc;
       }
-    } catch {
-      setChatError(msgT.deleteError);
     }
-  };
 
-  const handleSendMessage = async (e: React.FormEvent) => {
+    if (grouped.size === 0 && messages.length > 0) {
+      const last = messages[messages.length - 1];
+      grouped.set('default', {
+        threadId: 'default',
+        senderUserId: '',
+        recruiterName: txt.recruiterBadge,
+        subjectLabel: last.subject || txt.recruiterBadge,
+        lastMessage: last.message_text,
+        lastTime: formatMsgTime(last.created_at),
+        lastTimestamp: new Date(last.created_at).getTime() || 0,
+        unreadCount: 0
+      });
+    }
+
+    const q = searchQuery.trim().toLowerCase();
+    return Array.from(grouped.values())
+      .filter((th) => {
+        if (!q) return true;
+        return (
+          th.recruiterName.toLowerCase().includes(q) ||
+          th.subjectLabel.toLowerCase().includes(q) ||
+          th.lastMessage.toLowerCase().includes(q)
+        );
+      })
+      .sort((a, b) => b.lastTimestamp - a.lastTimestamp);
+  })();
+
+  const activeThread = threads.find((th) => th.threadId === selectedThreadKey) || threads[0] || null;
+
+  const handleSendReply = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!userId || !replyText.trim()) return;
+    if (!userId || !replyText.trim() || sending) return;
 
-    setSendingMsg(true);
-    setChatError(null);
+    setSending(true);
+    setErrorMsg(null);
+    const cleanText = replyText.trim();
+
     try {
-      const cleanText = replyText.trim();
       const { data, error } = await supabase
         .from('candidate_messages')
         .insert({
@@ -606,8 +466,9 @@ export default function CandidateMessagesPage() {
           sender_user_id: userId,
           sender_role: 'candidate',
           sender_name: candidateName,
+          subject: activeThread?.subjectLabel || null,
           message_text: cleanText,
-          is_read: true,
+          is_read: false
         })
         .select()
         .single();
@@ -621,425 +482,426 @@ export default function CandidateMessagesPage() {
             id: String(data.id),
             candidate_user_id: String(data.candidate_user_id),
             sender_user_id: String(data.sender_user_id),
-            sender_role: data.sender_role === 'recruiter' ? 'recruiter' : 'candidate',
+            sender_role: 'candidate',
             sender_name: data.sender_name || candidateName,
-            subject: data.subject || null,
+            subject: data.subject || activeThread?.subjectLabel || null,
             message_text: data.message_text || cleanText,
             is_read: Boolean(data.is_read),
-            created_at: data.created_at?.slice(0, 16).replace('T', ' '),
-          },
+            created_at: data.created_at || new Date().toISOString()
+          }
         ]);
       }
 
       setReplyText('');
     } catch {
-      setChatError(msgT.sendError);
+      setErrorMsg(txt.sendError);
     } finally {
-      setSendingMsg(false);
+      setSending(false);
     }
   };
 
-  const handleMarkAsRead = async (id: string) => {
-    if (!userId) return;
-    setItems((prev) =>
-      prev.map((item) => (item.id === id ? { ...item, is_read: true } : item))
-    );
-    await supabase
-      .from('notifications')
-      .update({ is_read: true })
-      .eq('id', id)
-      .eq('user_id', userId);
-    await refreshCandidate();
+  const canModify = (m: CandidateChatMsg) =>
+    Boolean(userId && m.sender_role === 'candidate' && m.sender_user_id === userId);
+
+  const handleContextMenu = (e: React.MouseEvent<HTMLDivElement>, m: CandidateChatMsg) => {
+    if (!canModify(m)) return;
+    e.preventDefault();
+    e.stopPropagation();
+    setSelectedMsgId(m.id);
+    setContextMenu({ messageId: m.id, x: e.clientX, y: e.clientY });
   };
 
-  const handleMarkAllRead = async () => {
-    if (!userId) return;
-    setItems((prev) => prev.map((item) => ({ ...item, is_read: true })));
-    await supabase
-      .from('notifications')
-      .update({ is_read: true })
-      .eq('user_id', userId)
-      .eq('is_read', false);
-    await refreshCandidate();
+  const handleStartEdit = (m: CandidateChatMsg) => {
+    setContextMenu(null);
+    setSelectedMsgId(m.id);
+    setEditingMsgId(m.id);
+    setEditingText(m.message_text);
+    setErrorMsg(null);
   };
 
-  const hasUnread = items.some((i) => !i.is_read);
+  const handleSaveEdit = async (e: React.FormEvent, messageId: string) => {
+    e.preventDefault();
+    if (!userId || !editingText.trim() || savingEdit) return;
+    setSavingEdit(true);
+    setErrorMsg(null);
+    const updated = editingText.trim();
+
+    try {
+      const { error } = await supabase
+        .from('candidate_messages')
+        .update({ message_text: updated })
+        .eq('id', messageId)
+        .eq('candidate_user_id', userId)
+        .eq('sender_user_id', userId);
+
+      if (error) throw error;
+
+      setMessages((prev) =>
+        prev.map((m) => (m.id === messageId ? { ...m, message_text: updated, edited: true } : m))
+      );
+      setEditingMsgId(null);
+      setEditingText('');
+    } catch {
+      setErrorMsg(txt.updateError);
+    } finally {
+      setSavingEdit(false);
+    }
+  };
+
+  const handleDelete = async (messageId: string) => {
+    if (!userId) return;
+    setContextMenu(null);
+    setErrorMsg(null);
+
+    try {
+      const { error } = await supabase
+        .from('candidate_messages')
+        .delete()
+        .eq('id', messageId)
+        .eq('candidate_user_id', userId)
+        .eq('sender_user_id', userId);
+
+      if (error) throw error;
+
+      setMessages((prev) => prev.filter((m) => m.id !== messageId));
+      if (selectedMsgId === messageId) setSelectedMsgId(null);
+      if (editingMsgId === messageId) {
+        setEditingMsgId(null);
+        setEditingText('');
+      }
+    } catch {
+      setErrorMsg(txt.deleteError);
+    }
+  };
+
   const activeContextMessage = contextMenu
     ? messages.find((m) => m.id === contextMenu.messageId) || null
     : null;
 
   return (
-    <div dir={isRtl ? 'rtl' : 'ltr'} className="space-y-8 animate-fadeIn">
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 bg-gradient-to-r from-purple-950/40 via-indigo-950/20 to-transparent p-6 rounded-2xl border border-purple-500/20">
+    <div dir={isRtl ? 'rtl' : 'ltr'} className="space-y-6 animate-fadeIn">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-gradient-to-r from-purple-950/40 via-indigo-950/20 to-transparent p-6 rounded-2xl border border-purple-500/20">
         <div>
-          <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-white">
-            {msgT.title}
+          <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-white flex items-center gap-2.5">
+            <MessageSquare className="w-6 h-6 text-purple-400" />
+            <span>{txt.title}</span>
           </h1>
-          <p className="text-sm text-gray-400 mt-1">{msgT.subtitle}</p>
+          <p className="text-xs sm:text-sm text-gray-400 mt-1">{txt.subtitle}</p>
         </div>
 
-        <div className="flex items-center gap-2.5 flex-wrap self-start md:self-auto">
-          {userId && (
-            <button
-              type="button"
-              onClick={() => loadAllData(userId)}
-              disabled={loadingData}
-              className="px-3.5 py-2.5 rounded-xl bg-white/5 hover:bg-white/10 border border-purple-500/25 text-purple-200 font-medium text-xs transition flex items-center gap-2 cursor-pointer disabled:opacity-60"
-            >
-              <RefreshCw className={`w-3.5 h-3.5 ${loadingData ? 'animate-spin' : ''}`} />
-              <span>{msgT.refreshBtn}</span>
-            </button>
-          )}
-
-          {hasUnread && (
-            <button
-              type="button"
-              onClick={handleMarkAllRead}
-              className="px-4 py-2.5 rounded-xl bg-gradient-to-r from-purple-600 to-indigo-600 text-white font-medium text-xs shadow-lg shadow-purple-600/25 hover:opacity-95 transition flex items-center gap-2 cursor-pointer"
-            >
-              <CheckCheck className="w-4 h-4" />
-              <span>{msgT.markAllReadBtn}</span>
-            </button>
-          )}
-        </div>
+        {userId && (
+          <button
+            type="button"
+            onClick={() => loadMessages(userId)}
+            disabled={loading}
+            className="px-3.5 py-2 rounded-xl bg-white/5 hover:bg-white/10 border border-purple-500/25 text-xs font-semibold text-purple-200 inline-flex items-center gap-1.5 transition cursor-pointer disabled:opacity-50 self-start sm:self-auto"
+          >
+            <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
+            <span>{txt.refreshBtn}</span>
+          </button>
+        )}
       </div>
 
-      {/* Entrevistas agendadas pelas empresas */}
-      <div className="p-6 rounded-2xl bg-[#0c0716] border border-purple-500/30 space-y-4">
-        <div className="flex items-start gap-3">
-          <div className="w-10 h-10 rounded-xl bg-purple-600/20 border border-purple-500/30 flex items-center justify-center text-purple-300 shrink-0">
-            <Calendar className="w-5 h-5" />
-          </div>
-          <div>
-            <h2 className="text-base font-bold text-white">{msgT.interviewsSectionTitle}</h2>
-            <p className="text-xs text-gray-400 mt-0.5">{msgT.interviewsSectionSubtitle}</p>
-          </div>
+      {errorMsg && (
+        <div className="p-3.5 rounded-xl bg-red-950/40 border border-red-500/30 text-red-300 text-xs flex items-center gap-2">
+          <AlertCircle className="w-4 h-4 shrink-0" />
+          <span>{errorMsg}</span>
         </div>
+      )}
 
-        {interviews.length > 0 ? (
-          <div className="space-y-3">
-            {interviews.map((iv) => {
-              const isOnline = iv.mode === 'online';
-              return (
-                <div
-                  key={iv.id}
-                  className="p-4 rounded-2xl bg-[#080410] border border-purple-500/25 space-y-2 text-xs"
-                >
-                  <div className="flex items-center justify-between gap-2 flex-wrap">
-                    <div className="flex items-center gap-2 flex-wrap">
-                      <span className="inline-flex items-center gap-1.5 font-bold text-sm text-white">
-                        <Building2 className="w-4 h-4 text-purple-400 shrink-0" />
-                        {iv.company_name}
-                      </span>
-                      <span className="text-purple-300 font-semibold">• {iv.job_title}</span>
+      <div className="rounded-3xl bg-gradient-to-br from-[#140a24]/85 via-[#0d0718]/80 to-[#080410]/90 backdrop-blur-xl border border-purple-400/20 shadow-2xl overflow-hidden grid grid-cols-1 lg:grid-cols-12 min-h-[540px]">
+        <aside className="lg:col-span-4 border-b lg:border-b-0 lg:border-e border-purple-400/15 bg-white/[0.02] flex flex-col">
+          <div className="p-4 border-b border-purple-400/15 space-y-3">
+            <h2 className="text-base font-bold text-white">{txt.title}</h2>
+            <div className="relative">
+              <Search className="w-3.5 h-3.5 text-gray-400 absolute top-1/2 -translate-y-1/2 start-3" />
+              <input
+                type="text"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder={txt.searchPlaceholder}
+                className="w-full bg-black/35 border border-purple-400/20 rounded-xl ps-9 pe-3 py-2 text-xs text-white placeholder-gray-500 focus:outline-none focus:border-purple-400/60"
+              />
+            </div>
+          </div>
+
+          <div className="flex-1 overflow-y-auto divide-y divide-white/[0.05] max-h-[380px] lg:max-h-[480px]">
+            {threads.length === 0 ? (
+              <div className="p-6 text-center space-y-1.5">
+                <p className="text-xs font-bold text-white">{txt.emptyThreadsTitle}</p>
+                <p className="text-[11px] text-gray-400 leading-relaxed">{txt.emptyThreadsDesc}</p>
+              </div>
+            ) : (
+              threads.map((th) => {
+                const isActiveThread = activeThread?.threadId === th.threadId;
+                return (
+                  <button
+                    key={th.threadId}
+                    type="button"
+                    onClick={() => setSelectedThreadKey(th.threadId)}
+                    className={`w-full text-start px-4 py-3.5 transition flex items-center gap-3 cursor-pointer ${
+                      isActiveThread
+                        ? 'bg-purple-600/25 border-s-2 border-s-purple-400'
+                        : 'hover:bg-white/[0.04]'
+                    }`}
+                  >
+                    <div className="w-11 h-11 rounded-full bg-indigo-950/80 border border-indigo-400/35 flex items-center justify-center text-indigo-200 shrink-0">
+                      <Building2 className="w-5 h-5" />
                     </div>
-                    <span className="px-2.5 py-0.5 rounded-full bg-purple-950/80 border border-purple-500/30 text-[11px] font-semibold text-purple-200">
-                      {iv.status}
-                    </span>
-                  </div>
-
-                  <div className="flex flex-wrap items-center gap-4 text-gray-300">
-                    <span className="inline-flex items-center gap-1.5">
-                      <Calendar className="w-3.5 h-3.5 text-purple-400" />
-                      <strong>{msgT.dateTimeLabel}:</strong> {iv.scheduled_at}
-                    </span>
-                    <span className="inline-flex items-center gap-1.5">
-                      {isOnline ? (
-                        <Video className="w-3.5 h-3.5 text-purple-400" />
-                      ) : (
-                        <MapPin className="w-3.5 h-3.5 text-purple-400" />
-                      )}
-                      <strong>{msgT.modeLabel}:</strong>{' '}
-                      {isOnline ? msgT.modeOnline : msgT.modePresencial}
-                    </span>
-                  </div>
-
-                  {!isOnline && iv.location && (
-                    <p className="text-gray-300">
-                      <strong className="text-gray-400">{msgT.locationLabel}:</strong> {iv.location}
-                    </p>
-                  )}
-
-                  {isOnline && (
-                    <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
-                      <div className="space-y-1 text-gray-300">
-                        {iv.platform && (
-                          <p>
-                            <strong className="text-gray-400">{msgT.platformLabel}:</strong>{' '}
-                            {iv.platform}
-                          </p>
-                        )}
-                        {iv.meeting_url && (
-                          <p className="break-all">
-                            <strong className="text-gray-400">{msgT.meetingLinkLabel}:</strong>{' '}
-                            {iv.meeting_url}
-                          </p>
+                    <div className="min-w-0 flex-1 space-y-0.5">
+                      <div className="flex items-center justify-between gap-2">
+                        <p className="text-xs font-bold text-white truncate">{th.recruiterName}</p>
+                        <span className="text-[10px] text-gray-400 shrink-0">{th.lastTime}</span>
+                      </div>
+                      <p className="text-[10px] font-semibold text-purple-300 truncate">
+                        {th.subjectLabel}
+                      </p>
+                      <div className="flex items-center justify-between gap-2">
+                        <p className="text-[11px] text-gray-400 truncate">{th.lastMessage}</p>
+                        {th.unreadCount > 0 && (
+                          <span className="min-w-[18px] h-[18px] px-1.5 rounded-full bg-emerald-500 text-black text-[10px] font-extrabold flex items-center justify-center shrink-0">
+                            {th.unreadCount}
+                          </span>
                         )}
                       </div>
-
-                      {iv.meeting_url && (
-                        <a
-                          href={iv.meeting_url}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-gradient-to-r from-purple-600 to-indigo-600 text-white font-semibold text-xs hover:opacity-95 transition shrink-0"
-                        >
-                          <span>{msgT.openMeetingBtn}</span>
-                          <ExternalLink className="w-3.5 h-3.5" />
-                        </a>
-                      )}
                     </div>
-                  )}
+                  </button>
+                );
+              })
+            )}
+          </div>
+        </aside>
+
+        <section className="lg:col-span-8 flex flex-col bg-white/[0.015]">
+          {activeThread ? (
+            <>
+              <div className="px-5 py-3.5 border-b border-purple-400/15 bg-white/[0.03] flex items-center gap-3">
+                <div className="w-10 h-10 rounded-full bg-indigo-950/80 border border-indigo-400/35 flex items-center justify-center text-indigo-200 shrink-0">
+                  <Building2 className="w-5 h-5" />
                 </div>
-              );
-            })}
-          </div>
-        ) : (
-          <div className="p-6 rounded-xl bg-white/5 border border-purple-500/15 text-center space-y-1.5">
-            <h3 className="text-sm font-bold text-white">{msgT.emptyInterviewsTitle}</h3>
-            <p className="text-xs text-gray-400 max-w-md mx-auto">{msgT.emptyInterviewsDesc}</p>
-          </div>
-        )}
-      </div>
+                <div className="min-w-0">
+                  <h3 className="text-sm font-bold text-white truncate">
+                    {activeThread.recruiterName}
+                  </h3>
+                  <p className="text-[11px] text-purple-300 truncate">
+                    {activeThread.subjectLabel}
+                  </p>
+                </div>
+              </div>
 
-      {/* Conversas diretas entre recrutadores e candidato */}
-      <div className="p-6 rounded-2xl bg-[#0c0716] border border-purple-500/30 space-y-5">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-          <div className="flex items-start gap-3">
-            <div className="w-10 h-10 rounded-xl bg-purple-600/20 border border-purple-500/30 flex items-center justify-center text-purple-300 shrink-0">
-              <MessageSquare className="w-5 h-5" />
-            </div>
-            <div>
-              <h2 className="text-base font-bold text-white">{msgT.chatSectionTitle}</h2>
-              <p className="text-xs text-gray-400 mt-0.5">{msgT.chatSectionSubtitle}</p>
-            </div>
-          </div>
+              <div className="flex-1 p-5 overflow-y-auto space-y-3.5 max-h-[360px] lg:max-h-[400px]">
+                {messages.map((m) => {
+                  const isRecruiter = m.sender_role === 'recruiter';
+                  const modifiable = canModify(m);
+                  const isEditing = editingMsgId === m.id;
+                  const isSelected = selectedMsgId === m.id;
 
-          {messages.some(canModifyMessage) && (
-            <span className="text-[11px] text-purple-300/80">{msgT.contextHint}</span>
-          )}
-        </div>
-
-        {chatError && (
-          <div className="p-3.5 rounded-xl bg-red-950/40 border border-red-500/30 text-red-300 text-xs flex items-center gap-2">
-            <AlertCircle className="w-4 h-4 shrink-0" />
-            <span>{chatError}</span>
-          </div>
-        )}
-
-        {messages.length > 0 ? (
-          <div className="space-y-3 max-h-96 overflow-y-auto pe-1">
-            {messages.map((m) => {
-              const isRecruiter = m.sender_role === 'recruiter';
-              const modifiable = canModifyMessage(m);
-              const isSelected = selectedMessageId === m.id;
-              const isEditing = editingMessageId === m.id;
-
-              return (
-                <div
-                  key={m.id}
-                  onClick={() => setSelectedMessageId(m.id)}
-                  onContextMenu={(e) => handleMessageContextMenu(e, m)}
-                  className={`p-4 rounded-2xl border space-y-1.5 transition ${
-                    isRecruiter
-                      ? 'bg-indigo-950/30 border-indigo-500/30'
-                      : isSelected
-                      ? 'bg-purple-950/45 border-purple-400/60 ring-1 ring-purple-400/30'
-                      : 'bg-purple-950/25 border-purple-500/25'
-                  } ${modifiable ? 'cursor-context-menu' : ''}`}
-                >
-                  <div className="flex items-center justify-between gap-2 flex-wrap">
-                    <div className="flex items-center gap-2 flex-wrap">
-                      <span
-                        className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase ${
+                  return (
+                    <div
+                      key={m.id}
+                      onClick={() => setSelectedMsgId(m.id)}
+                      onContextMenu={(e) => handleContextMenu(e, m)}
+                      className={`flex flex-col max-w-[85%] sm:max-w-[75%] ${
+                        isRecruiter ? 'me-auto items-start' : 'ms-auto items-end'
+                      } ${modifiable ? 'cursor-context-menu' : ''}`}
+                    >
+                      <div
+                        className={`w-full rounded-2xl px-4 py-3 text-xs border transition ${
                           isRecruiter
-                            ? 'bg-indigo-900/70 text-indigo-200 border border-indigo-400/30'
-                            : 'bg-purple-900/70 text-purple-200 border border-purple-400/30'
+                            ? 'bg-white/[0.07] border-white/[0.12] text-gray-100'
+                            : isSelected
+                            ? 'bg-purple-600/45 border-purple-300/70 text-white'
+                            : 'bg-gradient-to-br from-purple-600/35 to-indigo-600/30 border-purple-400/35 text-white'
                         }`}
                       >
-                        <UserCheck className="w-3 h-3" />
-                        {isRecruiter ? msgT.recruiterBadge : msgT.youBadge}
-                      </span>
-                      <span className="text-xs font-bold text-white">{m.sender_name}</span>
-                      {m.subject && (
-                        <span className="text-xs text-purple-300">• {m.subject}</span>
-                      )}
-                      {m.edited && (
-                        <span className="text-[10px] text-purple-300/80 italic">
-                          ({msgT.editedBadge})
-                        </span>
+                        <div className="flex items-center justify-between gap-2 mb-1">
+                          <span className="text-[10px] font-bold uppercase tracking-wider text-purple-200">
+                            {isRecruiter ? m.sender_name || txt.recruiterBadge : txt.youBadge}
+                          </span>
+                          {m.subject && (
+                            <span className="text-[10px] text-purple-200/80 truncate">
+                              {m.subject}
+                            </span>
+                          )}
+                        </div>
+
+                        {isEditing ? (
+                          <form
+                            onSubmit={(e) => handleSaveEdit(e, m.id)}
+                            onClick={(e) => e.stopPropagation()}
+                            className="space-y-2 pt-1"
+                          >
+                            <input
+                              type="text"
+                              value={editingText}
+                              onChange={(e) => setEditingText(e.target.value)}
+                              className="w-full bg-black/40 border border-purple-300/40 rounded-lg px-3 py-1.5 text-xs text-white focus:outline-none"
+                              autoFocus
+                            />
+                            <div className="flex justify-end gap-1.5">
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setEditingMsgId(null);
+                                  setEditingText('');
+                                }}
+                                className="px-2.5 py-1 rounded-lg bg-white/10 text-[11px] text-gray-200 inline-flex items-center gap-1 cursor-pointer"
+                              >
+                                <X className="w-3 h-3" />
+                                <span>{txt.cancelBtn}</span>
+                              </button>
+                              <button
+                                type="submit"
+                                disabled={savingEdit || !editingText.trim()}
+                                className="px-2.5 py-1 rounded-lg bg-purple-500 text-[11px] font-semibold text-white inline-flex items-center gap-1 cursor-pointer disabled:opacity-50"
+                              >
+                                <Check className="w-3 h-3" />
+                                <span>{txt.saveEditBtn}</span>
+                              </button>
+                            </div>
+                          </form>
+                        ) : (
+                          <p className="leading-relaxed whitespace-pre-line break-words">
+                            {m.message_text}
+                          </p>
+                        )}
+
+                        <div className="mt-1.5 flex items-center justify-end gap-1.5 text-[10px] text-gray-300/80">
+                          {m.edited && <span className="italic">({txt.editedBadge})</span>}
+                          <span>{formatMsgTime(m.created_at)}</span>
+                          {!isRecruiter &&
+                            (m.is_read ? (
+                              <CheckCheck className="w-3.5 h-3.5 text-emerald-300" />
+                            ) : (
+                              <Check className="w-3.5 h-3.5 text-purple-200/70" />
+                            ))}
+                        </div>
+                      </div>
+
+                      {modifiable && !isEditing && (
+                        <div className="mt-1 flex items-center gap-2 px-1">
+                          <button
+                            type="button"
+                            onClick={() => handleStartEdit(m)}
+                            className="text-[10px] text-gray-400 hover:text-purple-300 inline-flex items-center gap-1 cursor-pointer"
+                          >
+                            <Pencil className="w-2.5 h-2.5" />
+                            <span>{txt.editOption}</span>
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleDelete(m.id)}
+                            className="text-[10px] text-gray-400 hover:text-red-300 inline-flex items-center gap-1 cursor-pointer"
+                          >
+                            <Trash2 className="w-2.5 h-2.5" />
+                            <span>{txt.deleteOption}</span>
+                          </button>
+                        </div>
                       )}
                     </div>
-                    {m.created_at && (
-                      <span className="text-[11px] text-gray-500">{m.created_at}</span>
-                    )}
+                  );
+                })}
+                <div ref={endRef} />
+              </div>
+
+              <div className="p-4 border-t border-purple-400/15 bg-white/[0.025] space-y-2.5">
+                <div className="flex items-center justify-between gap-2 flex-wrap">
+                  <div className="flex items-center gap-1.5 flex-wrap">
+                    <span className="text-[10px] font-semibold text-gray-400">
+                      {txt.quickRepliesLabel}:
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => setReplyText(txt.quickAvailable)}
+                      className="px-2.5 py-1 rounded-lg bg-purple-950/60 hover:bg-purple-900/60 border border-purple-500/25 text-[10px] text-purple-200 transition cursor-pointer"
+                    >
+                      {txt.quickAvailable.slice(0, 28)}...
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setReplyText(txt.quickThanks)}
+                      className="px-2.5 py-1 rounded-lg bg-white/[0.05] hover:bg-white/[0.1] border border-white/10 text-[10px] text-gray-200 transition cursor-pointer"
+                    >
+                      {txt.quickThanks.slice(0, 26)}...
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setReplyText(txt.quickQuestions)}
+                      className="px-2.5 py-1 rounded-lg bg-white/[0.05] hover:bg-white/[0.1] border border-white/10 text-[10px] text-gray-200 transition cursor-pointer"
+                    >
+                      {txt.quickQuestions.slice(0, 26)}...
+                    </button>
                   </div>
 
-                  {isEditing ? (
-                    <form
-                      onSubmit={(e) => handleSaveEdit(e, m.id)}
-                      onClick={(e) => e.stopPropagation()}
-                      className="pt-2 space-y-2"
-                    >
-                      <input
-                        type="text"
-                        value={editingText}
-                        onChange={(e) => setEditingText(e.target.value)}
-                        className="w-full bg-white/5 border border-purple-400/40 rounded-xl px-3.5 py-2 text-xs text-white focus:outline-none focus:border-purple-400"
-                        autoFocus
-                      />
-                      <div className="flex items-center justify-end gap-2">
-                        <button
-                          type="button"
-                          onClick={handleCancelEdit}
-                          className="px-3 py-1.5 rounded-lg bg-white/5 hover:bg-white/10 border border-purple-500/20 text-xs text-gray-300 flex items-center gap-1 cursor-pointer"
-                        >
-                          <X className="w-3 h-3" />
-                          <span>{msgT.cancelEditBtn}</span>
-                        </button>
-                        <button
-                          type="submit"
-                          disabled={savingEdit || !editingText.trim()}
-                          className="px-3 py-1.5 rounded-lg bg-gradient-to-r from-purple-600 to-indigo-600 text-xs font-semibold text-white flex items-center gap-1 cursor-pointer disabled:opacity-50"
-                        >
-                          <Check className="w-3 h-3" />
-                          <span>{msgT.saveEditBtn}</span>
-                        </button>
-                      </div>
-                    </form>
-                  ) : (
-                    <p className="text-xs text-gray-200 leading-relaxed">{m.message_text}</p>
+                  {replyText.trim().length > 0 && (
+                    <span className="text-[10px] text-purple-300 inline-flex items-center gap-1">
+                      <Clock className="w-3 h-3" />
+                      {txt.typingIndicator}
+                    </span>
                   )}
                 </div>
-              );
-            })}
-          </div>
-        ) : (
-          <div className="p-6 rounded-xl bg-white/5 border border-purple-500/15 text-center space-y-1.5">
-            <h3 className="text-sm font-bold text-white">{msgT.emptyChatTitle}</h3>
-            <p className="text-xs text-gray-400 max-w-md mx-auto">{msgT.emptyChatDesc}</p>
-          </div>
-        )}
 
-        <form onSubmit={handleSendMessage} className="flex flex-col sm:flex-row gap-3 pt-2">
-          <input
-            type="text"
-            value={replyText}
-            onChange={(e) => setReplyText(e.target.value)}
-            placeholder={msgT.replyPlaceholder}
-            className="flex-1 bg-white/5 border border-purple-500/25 rounded-xl px-4 py-2.5 text-xs text-white placeholder-gray-500 focus:outline-none focus:border-purple-500"
-          />
-          <button
-            type="submit"
-            disabled={sendingMsg || !replyText.trim() || !userId}
-            className="px-4 py-2.5 rounded-xl bg-gradient-to-r from-purple-600 to-indigo-600 text-white font-semibold text-xs shadow-lg shadow-purple-600/25 hover:opacity-95 transition flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50 shrink-0"
-          >
-            <Send className="w-3.5 h-3.5" />
-            <span>{sendingMsg ? msgT.sendingBtn : msgT.sendReplyBtn}</span>
-          </button>
-        </form>
+                <form onSubmit={handleSendReply} className="flex flex-col sm:flex-row gap-2.5">
+                  <input
+                    type="text"
+                    value={replyText}
+                    onChange={(e) => setReplyText(e.target.value)}
+                    placeholder={txt.replyPlaceholder}
+                    className="flex-1 bg-black/35 border border-purple-400/20 rounded-xl px-4 py-2.5 text-xs text-white placeholder-gray-500 focus:outline-none focus:border-purple-400/60"
+                  />
+                  <button
+                    type="submit"
+                    disabled={sending || !replyText.trim() || !userId}
+                    className="px-5 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-black font-bold text-xs shadow-lg shadow-emerald-500/20 transition inline-flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50 shrink-0"
+                  >
+                    <Send className="w-3.5 h-3.5" />
+                    <span>{sending ? txt.sendingBtn : txt.sendBtn}</span>
+                  </button>
+                </form>
+              </div>
+            </>
+          ) : (
+            <div className="flex-1 flex flex-col items-center justify-center p-8 text-center space-y-2">
+              <MessageSquare className="w-8 h-8 text-purple-400/80" />
+              <h3 className="text-sm font-bold text-white">{txt.selectThreadTitle}</h3>
+              <p className="text-xs text-gray-400 max-w-md">{txt.selectThreadDesc}</p>
+            </div>
+          )}
+        </section>
       </div>
 
-      {/* Menu flutuante ao clicar com o botão direito numa mensagem enviada */}
       {contextMenu && activeContextMessage && (
         <div
           onClick={(e) => e.stopPropagation()}
           style={{ top: contextMenu.y, left: contextMenu.x }}
-          className="fixed z-50 min-w-44 rounded-xl bg-[#140b24] border border-purple-500/40 shadow-2xl py-1.5 text-xs"
+          className="fixed z-50 min-w-40 rounded-xl bg-[#140b24] border border-purple-500/40 shadow-2xl py-1.5 text-xs"
         >
           <button
             type="button"
             onClick={() => handleStartEdit(activeContextMessage)}
-            className="w-full px-3.5 py-2 text-start text-purple-100 hover:bg-purple-600/25 flex items-center gap-2 transition cursor-pointer"
+            className="w-full px-3.5 py-2 text-start text-purple-100 hover:bg-purple-600/25 flex items-center gap-2 cursor-pointer"
           >
             <Pencil className="w-3.5 h-3.5 text-purple-300" />
-            <span>{msgT.editOption}</span>
+            <span>{txt.editOption}</span>
           </button>
           <button
             type="button"
-            onClick={() => handleDeleteMessage(activeContextMessage.id)}
-            className="w-full px-3.5 py-2 text-start text-red-300 hover:bg-red-950/50 flex items-center gap-2 transition cursor-pointer"
+            onClick={() => handleDelete(activeContextMessage.id)}
+            className="w-full px-3.5 py-2 text-start text-red-300 hover:bg-red-950/50 flex items-center gap-2 cursor-pointer"
           >
             <Trash2 className="w-3.5 h-3.5 text-red-400" />
-            <span>{msgT.deleteOption}</span>
+            <span>{txt.deleteOption}</span>
           </button>
         </div>
       )}
-
-      {/* Notificações e alertas */}
-      <div className="space-y-3">
-        <h2 className="text-sm font-bold uppercase tracking-wider text-gray-400">
-          {msgT.notificationsSectionTitle}
-        </h2>
-
-        {items.length > 0 ? (
-          <div className="space-y-3">
-            {items.map((item) => (
-              <div
-                key={item.id}
-                className={`p-5 rounded-2xl border transition flex flex-col sm:flex-row sm:items-center justify-between gap-4 ${
-                  item.is_read
-                    ? 'bg-[#0c0716] border-purple-900/30 opacity-80'
-                    : 'bg-[#0c0716] border-purple-500/40'
-                }`}
-              >
-                <div className="flex items-start gap-3.5">
-                  <div
-                    className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 ${
-                      item.is_read
-                        ? 'bg-white/5 text-gray-400'
-                        : 'bg-purple-600/20 text-purple-300 border border-purple-500/30'
-                    }`}
-                  >
-                    {item.is_read ? <MailOpen className="w-4 h-4" /> : <Bell className="w-4 h-4" />}
-                  </div>
-                  <div className="space-y-1">
-                    <div className="flex items-center gap-2 flex-wrap">
-                      <span
-                        className={`px-2 py-0.5 rounded-full text-[10px] font-bold uppercase ${
-                          item.is_read
-                            ? 'bg-white/5 text-gray-400'
-                            : 'bg-purple-950 text-purple-300 border border-purple-500/30'
-                        }`}
-                      >
-                        {item.is_read ? msgT.readBadge : msgT.unreadBadge}
-                      </span>
-                      {item.created_at && (
-                        <span className="text-[11px] text-gray-500">{item.created_at}</span>
-                      )}
-                    </div>
-                    <h3 className="text-sm font-bold text-white">{item.title}</h3>
-                    <p className="text-xs text-gray-300 leading-relaxed">{item.body}</p>
-                  </div>
-                </div>
-
-                {!item.is_read && (
-                  <button
-                    type="button"
-                    onClick={() => handleMarkAsRead(item.id)}
-                    className="px-3.5 py-2 rounded-xl bg-white/5 hover:bg-white/10 border border-purple-500/25 text-xs font-semibold text-purple-200 transition cursor-pointer self-end sm:self-center shrink-0"
-                  >
-                    {msgT.markReadBtn}
-                  </button>
-                )}
-              </div>
-            ))}
-          </div>
-        ) : (
-          <div className="p-8 rounded-2xl bg-[#0c0716] border border-purple-900/40 text-center space-y-2">
-            <h3 className="text-base font-bold text-white">{msgT.emptyTitle}</h3>
-            <p className="text-xs text-gray-400 max-w-md mx-auto">{msgT.emptyDesc}</p>
-          </div>
-        )}
-      </div>
 
       <div className="p-6 rounded-2xl bg-[#0c0716] border border-purple-900/40 flex items-start gap-3.5">
         <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-fuchsia-600 to-purple-600 flex items-center justify-center text-white shrink-0">
           <Sparkles className="w-4 h-4" />
         </div>
         <div>
-          <h3 className="text-sm font-bold text-white">{msgT.aiTipTitle}</h3>
-          <p className="text-xs text-gray-300 mt-1 leading-relaxed">{msgT.aiTipText}</p>
+          <h3 className="text-sm font-bold text-white">{txt.aiTipTitle}</h3>
+          <p className="text-xs text-gray-300 mt-1 leading-relaxed">{txt.aiTipText}</p>
         </div>
       </div>
     </div>

@@ -22,7 +22,8 @@ import {
   Globe,
   LogOut,
   Sparkles,
-  CheckCheck
+  CheckCheck,
+  MessageSquare
 } from 'lucide-react';
 import {
   supabase,
@@ -56,6 +57,7 @@ const BUSINESS_TRANSLATIONS: Record<LangCode, any> = {
       overview: 'Overview',
       companyProfile: 'Company Profile',
       candidates: 'Candidates',
+      messages: 'Messages',
       jobPositions: 'Job Positions',
       interviews: 'Interviews',
       shortlisted: 'Shortlisted',
@@ -91,6 +93,7 @@ const BUSINESS_TRANSLATIONS: Record<LangCode, any> = {
       overview: 'Visão Geral',
       companyProfile: 'Perfil da Empresa',
       candidates: 'Candidatos',
+      messages: 'Mensagens',
       jobPositions: 'Vagas',
       interviews: 'Entrevistas',
       shortlisted: 'Pré-Selecionados',
@@ -126,6 +129,7 @@ const BUSINESS_TRANSLATIONS: Record<LangCode, any> = {
       overview: 'Resumen',
       companyProfile: 'Perfil de Empresa',
       candidates: 'Candidatos',
+      messages: 'Mensajes',
       jobPositions: 'Puestos',
       interviews: 'Entrevistas',
       shortlisted: 'Preseleccionados',
@@ -161,6 +165,7 @@ const BUSINESS_TRANSLATIONS: Record<LangCode, any> = {
       overview: "Vue d'ensemble",
       companyProfile: 'Profil Entreprise',
       candidates: 'Candidats',
+      messages: 'Messages',
       jobPositions: 'Postes',
       interviews: 'Entretiens',
       shortlisted: 'Présélectionnés',
@@ -196,6 +201,7 @@ const BUSINESS_TRANSLATIONS: Record<LangCode, any> = {
       overview: 'Übersicht',
       companyProfile: 'Unternehmensprofil',
       candidates: 'Kandidaten',
+      messages: 'Nachrichten',
       jobPositions: 'Stellenpositionen',
       interviews: 'Interviews',
       shortlisted: 'Auswahlliste',
@@ -231,6 +237,7 @@ const BUSINESS_TRANSLATIONS: Record<LangCode, any> = {
       overview: 'نظرة عامة',
       companyProfile: 'ملف الشركة',
       candidates: 'المرشحون',
+      messages: 'الرسائل',
       jobPositions: 'الوظائف الشاغرة',
       interviews: 'المقابلات',
       shortlisted: 'القائمة المختصرة',
@@ -264,7 +271,9 @@ interface BusinessDashboardContextType {
   companyName: string;
   companyLogoUrl: string;
   activePlan: B2BPlanConfig | null;
+  unreadMessagesCount: number;
   refreshSubscription: () => Promise<void>;
+  refreshUnreadMessages: () => Promise<void>;
 }
 
 const BusinessDashboardContext = createContext<BusinessDashboardContextType>({
@@ -274,7 +283,9 @@ const BusinessDashboardContext = createContext<BusinessDashboardContextType>({
   companyName: '',
   companyLogoUrl: '',
   activePlan: null,
-  refreshSubscription: async () => {}
+  unreadMessagesCount: 0,
+  refreshSubscription: async () => {},
+  refreshUnreadMessages: async () => {}
 });
 
 export const useBusinessDashboardLang = () => useContext(BusinessDashboardContext);
@@ -295,6 +306,7 @@ export default function BusinessDashboardLayout({ children }: { children: React.
   const [companyLogoUrl, setCompanyLogoUrl] = useState<string>('');
   const [activePlan, setActivePlan] = useState<B2BPlanConfig | null>(null);
   const [notifications, setNotifications] = useState<CompanyNotificationItem[]>([]);
+  const [unreadMessagesCount, setUnreadMessagesCount] = useState<number>(0);
   const [notifOpen, setNotifOpen] = useState(false);
   const notifRef = useRef<HTMLDivElement | null>(null);
   const pathname = usePathname();
@@ -310,6 +322,23 @@ export default function BusinessDashboardLayout({ children }: { children: React.
       .order('created_at', { ascending: false })
       .limit(20);
     setNotifications((data as CompanyNotificationItem[]) || []);
+  }, []);
+
+  const refreshUnreadMessages = useCallback(async () => {
+    if (!supabase) return;
+    try {
+      const { count, error } = await supabase
+        .from('candidate_messages')
+        .select('*', { count: 'exact', head: true })
+        .eq('sender_role', 'candidate')
+        .eq('is_read', false);
+
+      if (!error && typeof count === 'number') {
+        setUnreadMessagesCount(count);
+      }
+    } catch {
+      // Ignora erro transitório caso política RLS seja restritiva
+    }
   }, []);
 
   const loadWorkspaceData = useCallback(async () => {
@@ -341,8 +370,8 @@ export default function BusinessDashboardLayout({ children }: { children: React.
       }
     }
 
-    await loadNotifications();
-  }, [loadNotifications]);
+    await Promise.all([loadNotifications(), refreshUnreadMessages()]);
+  }, [loadNotifications, refreshUnreadMessages]);
 
   useEffect(() => {
     loadWorkspaceData();
@@ -351,7 +380,7 @@ export default function BusinessDashboardLayout({ children }: { children: React.
   useEffect(() => {
     if (!supabase) return;
     const channel = supabase
-      .channel('company-notifications-rt')
+      .channel('company-workspace-rt')
       .on(
         'postgres_changes',
         { event: '*', schema: 'public', table: 'company_notifications' },
@@ -359,12 +388,19 @@ export default function BusinessDashboardLayout({ children }: { children: React.
           loadNotifications();
         }
       )
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'candidate_messages' },
+        () => {
+          refreshUnreadMessages();
+        }
+      )
       .subscribe();
 
     return () => {
       supabase?.removeChannel(channel);
     };
-  }, [loadNotifications]);
+  }, [loadNotifications, refreshUnreadMessages]);
 
   useEffect(() => {
     function handleOutsideClick(e: MouseEvent) {
@@ -408,11 +444,24 @@ export default function BusinessDashboardLayout({ children }: { children: React.
     router.push(href);
   };
 
+  const msgBadgeText =
+    unreadMessagesCount > 0
+      ? unreadMessagesCount > 99
+        ? '99+'
+        : String(unreadMessagesCount)
+      : undefined;
+
   const primaryNav = [
     { href: '/dashboard/business', label: t.nav.findTalent, icon: Search },
     { href: '/dashboard/business/overview', label: t.nav.overview, icon: LayoutGrid },
     { href: '/dashboard/business/company-profile', label: t.nav.companyProfile, icon: Building2 },
     { href: '/dashboard/business/candidates', label: t.nav.candidates, icon: Users },
+    {
+      href: '/dashboard/business/messages',
+      label: t.nav.messages,
+      icon: MessageSquare,
+      badge: msgBadgeText
+    },
     { href: '/dashboard/business/job-positions', label: t.nav.jobPositions, icon: Briefcase },
     { href: '/dashboard/business/interviews', label: t.nav.interviews, icon: Calendar },
     { href: '/dashboard/business/shortlisted', label: t.nav.shortlisted, icon: Bookmark },
@@ -437,7 +486,9 @@ export default function BusinessDashboardLayout({ children }: { children: React.
         companyName,
         companyLogoUrl,
         activePlan,
-        refreshSubscription: loadWorkspaceData
+        unreadMessagesCount,
+        refreshSubscription: loadWorkspaceData,
+        refreshUnreadMessages
       }}
     >
       <div
@@ -464,7 +515,7 @@ export default function BusinessDashboardLayout({ children }: { children: React.
               : '-translate-x-full lg:translate-x-0'
           }`}
         >
-          <div>
+          <div className="overflow-y-auto">
             <div className="px-5 pt-6 pb-5 flex items-center justify-between gap-2">
               <Link href={`/?lang=${lang}`} className="flex items-center gap-3 min-w-0">
                 <div className="relative w-9 h-9 flex-shrink-0 flex items-center justify-center rounded-xl bg-purple-950/40 border border-purple-500/40 shadow-lg shadow-purple-900/50 p-1">
@@ -491,21 +542,28 @@ export default function BusinessDashboardLayout({ children }: { children: React.
             </div>
 
             <nav className="px-3 space-y-1">
-              {primaryNav.map(({ href, label, icon: Icon }) => {
+              {primaryNav.map(({ href, label, icon: Icon, badge }: any) => {
                 const active = isActive(href);
                 return (
                   <Link
                     key={href}
                     href={href}
                     onClick={() => setMobileMenuOpen(false)}
-                    className={`flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-[13px] font-medium transition-all ${
+                    className={`flex items-center justify-between px-3.5 py-2.5 rounded-xl text-[13px] font-medium transition-all ${
                       active
                         ? 'bg-[#6d28d9] text-white shadow-md shadow-purple-900/40'
                         : 'text-gray-300/90 hover:bg-white/[0.04] hover:text-white'
                     }`}
                   >
-                    <Icon className={`w-4 h-4 shrink-0 ${active ? 'text-white' : 'text-gray-400'}`} />
-                    <span className="truncate">{label}</span>
+                    <div className="flex items-center gap-3 min-w-0">
+                      <Icon className={`w-4 h-4 shrink-0 ${active ? 'text-white' : 'text-gray-400'}`} />
+                      <span className="truncate">{label}</span>
+                    </div>
+                    {badge && (
+                      <span className="px-2 py-0.5 text-[10px] font-bold rounded-full bg-purple-600 text-white shrink-0">
+                        {badge}
+                      </span>
+                    )}
                   </Link>
                 );
               })}

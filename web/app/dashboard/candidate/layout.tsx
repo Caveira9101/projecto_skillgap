@@ -19,6 +19,7 @@ import {
   Sparkles,
   Compass,
   Bell,
+  MessageSquare,
   CreditCard,
   Settings,
   LogOut,
@@ -44,6 +45,7 @@ export interface CandidateSessionProfile {
   hasAiAccess: boolean;
   unlimitedInterviews: boolean;
   unreadNotifications: number;
+  unreadMessages: number;
 }
 
 const CANDIDATE_TRANSLATIONS: Record<string, any> = {
@@ -68,6 +70,7 @@ const CANDIDATE_TRANSLATIONS: Record<string, any> = {
       aiAssistant: "AI Assistant",
       development: "Development",
       messages: "Messages",
+      notifications: "Notifications",
       subscription: "Subscription",
       settings: "Settings",
       logout: "Sign Out"
@@ -145,6 +148,7 @@ const CANDIDATE_TRANSLATIONS: Record<string, any> = {
       aiAssistant: "Assistente IA",
       development: "Desenvolvimento",
       messages: "Mensagens",
+      notifications: "Notificações",
       subscription: "Subscrição",
       settings: "Definições",
       logout: "Sair"
@@ -222,6 +226,7 @@ const CANDIDATE_TRANSLATIONS: Record<string, any> = {
       aiAssistant: "Asistente IA",
       development: "Desarrollo",
       messages: "Mensajes",
+      notifications: "Notificaciones",
       subscription: "Suscripción",
       settings: "Ajustes",
       logout: "Cerrar Sesión"
@@ -299,6 +304,7 @@ const CANDIDATE_TRANSLATIONS: Record<string, any> = {
       aiAssistant: "Assistant IA",
       development: "Développement",
       messages: "Messages",
+      notifications: "Notifications",
       subscription: "Abonnement",
       settings: "Paramètres",
       logout: "Se Déconnecter"
@@ -376,6 +382,7 @@ const CANDIDATE_TRANSLATIONS: Record<string, any> = {
       aiAssistant: "KI-Assistent",
       development: "Entwicklung",
       messages: "Nachrichten",
+      notifications: "Benachrichtigungen",
       subscription: "Abonnement",
       settings: "Einstellungen",
       logout: "Abmelden"
@@ -453,6 +460,7 @@ const CANDIDATE_TRANSLATIONS: Record<string, any> = {
       aiAssistant: "مساعد الذكاء الاصطناعي",
       development: "التطوير المهني",
       messages: "الرسائل",
+      notifications: "الإشعارات",
       subscription: "الاشتراك",
       settings: "الإعدادات",
       logout: "تسجيل الخروج"
@@ -586,8 +594,6 @@ export default function CandidateDashboardLayout({
         .eq('sender_role', 'recruiter')
         .eq('is_read', false);
 
-      const totalUnread = (unreadNotifCount || 0) + (unreadRecruiterMsgCount || 0);
-
       const rawTier = subData?.plan_tier || profileData?.plan_tier || 'free';
       const planTier: PlanTier =
         rawTier === 'advanced' || rawTier === 'normal' ? rawTier : 'free';
@@ -611,7 +617,8 @@ export default function CandidateDashboardLayout({
         isPaidPlan,
         hasAiAccess,
         unlimitedInterviews,
-        unreadNotifications: totalUnread,
+        unreadNotifications: unreadNotifCount || 0,
+        unreadMessages: unreadRecruiterMsgCount || 0,
       });
     } catch {
       setCandidate(null);
@@ -675,11 +682,18 @@ export default function CandidateDashboardLayout({
     };
   }, []);
 
-  const unreadBadgeText =
+  const unreadNotifBadge =
     candidate && candidate.unreadNotifications > 0
       ? candidate.unreadNotifications > 99
         ? '99+'
         : String(candidate.unreadNotifications)
+      : undefined;
+
+  const unreadMsgBadge =
+    candidate && candidate.unreadMessages > 0
+      ? candidate.unreadMessages > 99
+        ? '99+'
+        : String(candidate.unreadMessages)
       : undefined;
 
   const mainNavItems = [
@@ -699,8 +713,14 @@ export default function CandidateDashboardLayout({
     {
       href: '/dashboard/candidate/messages',
       label: t.nav.messages,
+      icon: MessageSquare,
+      badge: unreadMsgBadge,
+    },
+    {
+      href: '/dashboard/candidate/notifications',
+      label: t.nav.notifications,
       icon: Bell,
-      badge: unreadBadgeText,
+      badge: unreadNotifBadge,
     },
   ];
 
@@ -944,12 +964,26 @@ export default function CandidateDashboardLayout({
 
               <Link
                 href="/dashboard/candidate/messages"
+                aria-label={t.nav.messages}
+                className="relative p-2 rounded-xl bg-white/5 border border-purple-500/20 text-gray-300 hover:text-white hover:border-purple-500/40 shrink-0 transition"
+              >
+                <MessageSquare className="w-4 h-4" />
+                {unreadMsgBadge && (
+                  <span className="-top-1.5 -right-1.5 min-w-4 h-4 px-1 rounded-full bg-purple-600 text-[10px] font-bold text-white flex items-center justify-center absolute">
+                    {unreadMsgBadge}
+                  </span>
+                )}
+              </Link>
+
+              <Link
+                href="/dashboard/candidate/notifications"
+                aria-label={t.nav.notifications}
                 className="relative p-2 rounded-xl bg-white/5 border border-purple-500/20 text-gray-300 hover:text-white hover:border-purple-500/40 shrink-0 transition"
               >
                 <Bell className="w-4 h-4" />
-                {unreadBadgeText && (
-                  <span className=" -top-1.5 -right-1.5 min-w-4 h-4 px-1 rounded-full bg-purple-600 text-[10px] font-bold text-white flex items-center justify-center absolute">
-                    {unreadBadgeText}
+                {unreadNotifBadge && (
+                  <span className="-top-1.5 -right-1.5 min-w-4 h-4 px-1 rounded-full bg-purple-600 text-[10px] font-bold text-white flex items-center justify-center absolute">
+                    {unreadNotifBadge}
                   </span>
                 )}
               </Link>
