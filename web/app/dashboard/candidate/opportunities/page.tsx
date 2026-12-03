@@ -41,6 +41,8 @@ const OPPORTUNITIES_TEXTS: Record<string, any> = {
   en: {
     title: "Job Opportunities",
     subtitle: "Explore open vacancies published by companies in chronological order.",
+    allTab: "All Open Jobs",
+    savedTab: "Saved Jobs",
     searchPlaceholder: "Search by role, skill, keyword, location, or company...",
     searchBtn: "Search",
     clearBtn: "Clear",
@@ -48,6 +50,8 @@ const OPPORTUNITIES_TEXTS: Record<string, any> = {
     applyNowBtn: "Apply for this Job",
     applyingBtn: "Submitting...",
     appliedBadge: "Applied",
+    saveBtnLabel: "Save Job",
+    savedBtnLabel: "Saved",
     matchSuffix: "Match",
     modePresencial: "On-site",
     modeRemoto: "Remote",
@@ -63,7 +67,7 @@ const OPPORTUNITIES_TEXTS: Record<string, any> = {
     requirementsLabel: "Requirements",
     skillsLabel: "Required Skills",
     publishedOnLabel: "Published on",
-    applySuccessMsg: "Application submitted successfully! You can track it in My Applications.",
+    applySuccessMsg: "Application sent to the company! You can track its status in My Applications.",
     applyErrorMsg: "Could not submit application. Please try again.",
     emptyTitle: "No job opportunities available yet",
     emptyDesc: "Check back soon as companies publish new openings, or refine your search filter.",
@@ -73,6 +77,8 @@ const OPPORTUNITIES_TEXTS: Record<string, any> = {
   pt: {
     title: "Oportunidades de Emprego",
     subtitle: "Explora todas as vagas publicadas pelas empresas por ordem cronológica.",
+    allTab: "Todas as Vagas",
+    savedTab: "Vagas Guardadas",
     searchPlaceholder: "Pesquisar por cargo, competência, localização ou empresa...",
     searchBtn: "Pesquisar",
     clearBtn: "Limpar",
@@ -80,6 +86,8 @@ const OPPORTUNITIES_TEXTS: Record<string, any> = {
     applyNowBtn: "Candidatar-me a esta Vaga",
     applyingBtn: "A submeter...",
     appliedBadge: "Candidatado",
+    saveBtnLabel: "Guardar Vaga",
+    savedBtnLabel: "Guardada",
     matchSuffix: "Match",
     modePresencial: "Presencial",
     modeRemoto: "Remoto",
@@ -95,7 +103,7 @@ const OPPORTUNITIES_TEXTS: Record<string, any> = {
     requirementsLabel: "Requisitos",
     skillsLabel: "Competências Exigidas",
     publishedOnLabel: "Publicada em",
-    applySuccessMsg: "Candidatura submetida com sucesso! Podes acompanhá-la em Candidaturas.",
+    applySuccessMsg: "Candidatura enviada para a empresa! Podes acompanhá-la em Candidaturas.",
     applyErrorMsg: "Não foi possível submeter a candidatura. Tenta novamente.",
     emptyTitle: "Ainda não existem vagas disponíveis",
     emptyDesc: "Volta a verificar à medida que as empresas publicam novas vagas, ou ajusta o filtro de pesquisa.",
@@ -105,6 +113,8 @@ const OPPORTUNITIES_TEXTS: Record<string, any> = {
   es: {
     title: "Oportunidades de Empleo",
     subtitle: "Explora todas las vacantes publicadas por empresas en orden cronológico.",
+    allTab: "Todas las Vacantes",
+    savedTab: "Vacantes Guardadas",
     searchPlaceholder: "Buscar por puesto, habilidad, ubicación o empresa...",
     searchBtn: "Buscar",
     clearBtn: "Limpiar",
@@ -112,6 +122,8 @@ const OPPORTUNITIES_TEXTS: Record<string, any> = {
     applyNowBtn: "Postularme a esta Vacante",
     applyingBtn: "Enviando...",
     appliedBadge: "Postulado",
+    saveBtnLabel: "Guardar Vacante",
+    savedBtnLabel: "Guardada",
     matchSuffix: "Match",
     modePresencial: "Presencial",
     modeRemoto: "Remoto",
@@ -127,7 +139,7 @@ const OPPORTUNITIES_TEXTS: Record<string, any> = {
     requirementsLabel: "Requisitos",
     skillsLabel: "Habilidades Requeridas",
     publishedOnLabel: "Publicada el",
-    applySuccessMsg: "¡Postulación enviada con éxito! Puedes seguirla en Postulaciones.",
+    applySuccessMsg: "¡Postulación enviada a la empresa! Puedes seguirla en Postulaciones.",
     applyErrorMsg: "No se pudo enviar la postulación. Inténtalo de nuevo.",
     emptyTitle: "Aún no hay vacantes disponibles",
     emptyDesc: "Vuelve a consultar a medida que se publiquen nuevas ofertas o ajusta tu búsqueda.",
@@ -137,6 +149,8 @@ const OPPORTUNITIES_TEXTS: Record<string, any> = {
   fr: {
     title: "Opportunités d'Emploi",
     subtitle: "Explorez toutes les offres publiées par les entreprises par ordre chronologique.",
+    allTab: "Toutes les Offres",
+    savedTab: "Offres Sauvegardées",
     searchPlaceholder: "Rechercher par titre, compétence, lieu ou entreprise...",
     searchBtn: "Rechercher",
     clearBtn: "Effacer",
@@ -144,6 +158,8 @@ const OPPORTUNITIES_TEXTS: Record<string, any> = {
     applyNowBtn: "Postuler à cette Offre",
     applyingBtn: "Envoi...",
     appliedBadge: "Postulé",
+    saveBtnLabel: "Sauvegarder",
+    savedBtnLabel: "Sauvegardée",
     matchSuffix: "Match",
     modePresencial: "Présentiel",
     modeRemoto: "Télétravail",
@@ -159,7 +175,7 @@ const OPPORTUNITIES_TEXTS: Record<string, any> = {
     requirementsLabel: "Prérequis",
     skillsLabel: "Compétences Requises",
     publishedOnLabel: "Publiée le",
-    applySuccessMsg: "Candidature envoyée avec succès ! Suivez-la dans Candidatures.",
+    applySuccessMsg: "Candidature envoyée à l'entreprise ! Suivez-la dans Candidatures.",
     applyErrorMsg: "Impossible d'envoyer la candidature. Veuillez réessayer.",
     emptyTitle: "Aucune offre d'emploi disponible pour le moment",
     emptyDesc: "Revenez bientôt lorsque de nouvelles offres seront publiées ou modifiez votre recherche.",
@@ -169,6 +185,8 @@ const OPPORTUNITIES_TEXTS: Record<string, any> = {
   de: {
     title: "Stellenangebote",
     subtitle: "Entdecken Sie alle veröffentlichten Stellen in chronologischer Reihenfolge.",
+    allTab: "Alle Stellen",
+    savedTab: "Gespeicherte Stellen",
     searchPlaceholder: "Nach Titel, Skill, Ort oder Unternehmen suchen...",
     searchBtn: "Suchen",
     clearBtn: "Zurücksetzen",
@@ -176,6 +194,8 @@ const OPPORTUNITIES_TEXTS: Record<string, any> = {
     applyNowBtn: "Auf diese Stelle bewerben",
     applyingBtn: "Wird gesendet...",
     appliedBadge: "Beworben",
+    saveBtnLabel: "Speichern",
+    savedBtnLabel: "Gespeichert",
     matchSuffix: "Match",
     modePresencial: "Vor Ort",
     modeRemoto: "Remote",
@@ -191,7 +211,7 @@ const OPPORTUNITIES_TEXTS: Record<string, any> = {
     requirementsLabel: "Anforderungen",
     skillsLabel: "Erforderliche Skills",
     publishedOnLabel: "Veröffentlicht am",
-    applySuccessMsg: "Bewerbung erfolgreich gesendet! Sie finden sie unter Bewerbungen.",
+    applySuccessMsg: "Bewerbung an das Unternehmen gesendet! Sie finden sie unter Bewerbungen.",
     applyErrorMsg: "Bewerbung konnte nicht gesendet werden. Bitte erneut versuchen.",
     emptyTitle: "Derzeit sind keine Stellenangebote verfügbar",
     emptyDesc: "Schauen Sie bald wieder vorbei, wenn neue Stellen veröffentlicht werden, oder passen Sie die Suche an.",
@@ -201,6 +221,8 @@ const OPPORTUNITIES_TEXTS: Record<string, any> = {
   ar: {
     title: "الفرص الوظيفية",
     subtitle: "استكشف جميع الوظائف المنشورة من الشركات مرتبة زمنياً.",
+    allTab: "جميع الوظائف",
+    savedTab: "الوظائف المحفوظة",
     searchPlaceholder: "ابحث بالمسمى الوظيفي أو المهارة أو الموقع أو الشركة...",
     searchBtn: "بحث",
     clearBtn: "مسح",
@@ -208,6 +230,8 @@ const OPPORTUNITIES_TEXTS: Record<string, any> = {
     applyNowBtn: "التقديم على هذه الوظيفة",
     applyingBtn: "جاري التقديم...",
     appliedBadge: "تم التقديم",
+    saveBtnLabel: "حفظ الوظيفة",
+    savedBtnLabel: "محفوظة",
     matchSuffix: "تطابق",
     modePresencial: "حضوري",
     modeRemoto: "عن بُعد",
@@ -223,7 +247,7 @@ const OPPORTUNITIES_TEXTS: Record<string, any> = {
     requirementsLabel: "المتطلبات",
     skillsLabel: "المهارات المطلوبة",
     publishedOnLabel: "تاريخ النشر",
-    applySuccessMsg: "تم إرسال طلب التوظيف بنجاح! يمكنك متابعته في قسم طلبات التوظيف.",
+    applySuccessMsg: "تم إرسال طلبك إلى الشركة بنجاح! يمكنك متابعته في قسم طلبات التوظيف.",
     applyErrorMsg: "تعذر إرسال الطلب. يرجى المحاولة مرة أخرى.",
     emptyTitle: "لا توجد فرص وظيفية متاحة حالياً",
     emptyDesc: "تحقق لاحقاً عند نشر الشركات لوظائف جديدة أو قم بتعديل عبارة البحث.",
@@ -233,11 +257,12 @@ const OPPORTUNITIES_TEXTS: Record<string, any> = {
 };
 
 export default function CandidateOpportunitiesPage() {
-  const { lang } = useDashboardLang();
+  const { lang, candidate } = useDashboardLang();
   const opp = OPPORTUNITIES_TEXTS[lang] || OPPORTUNITIES_TEXTS['en'];
   const isRtl = lang === 'ar';
 
   const [userId, setUserId] = useState<string | null>(null);
+  const [activeTab, setActiveTab] = useState<'all' | 'saved'>('all');
   const [searchInput, setSearchInput] = useState('');
   const [appliedQuery, setAppliedQuery] = useState('');
   const [jobs, setJobs] = useState<OpportunityItem[]>([]);
@@ -396,22 +421,20 @@ export default function CandidateOpportunitiesPage() {
     const isSaved = savedJobIds.includes(jobId);
 
     if (isSaved) {
-      const { error } = await supabase
+      setSavedJobIds((prev) => prev.filter((id) => id !== jobId));
+      await supabase
         .from('saved_jobs')
         .delete()
         .eq('user_id', userId)
         .eq('job_id', jobId);
-
-      if (!error) {
-        setSavedJobIds((prev) => prev.filter((id) => id !== jobId));
-      }
     } else {
+      setSavedJobIds((prev) => [...prev, jobId]);
       const { error } = await supabase
         .from('saved_jobs')
         .insert({ user_id: userId, job_id: jobId });
 
-      if (!error) {
-        setSavedJobIds((prev) => [...prev, jobId]);
+      if (error) {
+        setSavedJobIds((prev) => prev.filter((id) => id !== jobId));
       }
     }
   };
@@ -438,6 +461,15 @@ export default function CandidateOpportunitiesPage() {
 
       if (error) throw error;
 
+      if (job.company_id) {
+        await supabase.from('notifications').insert({
+          user_id: job.company_id,
+          title: `New Application: ${job.title}`,
+          body: `${candidate?.fullName || 'A candidate'} applied for ${job.title}.`,
+          is_read: false,
+        });
+      }
+
       setAppliedJobKeys((prev) => [...prev, job.id, job.title.toLowerCase()]);
       setFeedbackMsg({ type: 'success', text: opp.applySuccessMsg });
     } catch {
@@ -450,6 +482,7 @@ export default function CandidateOpportunitiesPage() {
   const activeFilter = (appliedQuery || searchInput).trim().toLowerCase();
 
   const filteredJobs = jobs.filter((job) => {
+    if (activeTab === 'saved' && !savedJobIds.includes(job.id)) return false;
     if (!activeFilter) return true;
     return (
       job.title.toLowerCase().includes(activeFilter) ||
@@ -470,6 +503,34 @@ export default function CandidateOpportunitiesPage() {
             {opp.title}
           </h1>
           <p className="text-sm text-gray-400 mt-1">{opp.subtitle}</p>
+        </div>
+
+        <div className="flex items-center gap-2 self-start md:self-auto">
+          <button
+            type="button"
+            onClick={() => setActiveTab('all')}
+            className={`px-3.5 py-2 rounded-xl text-xs font-semibold border transition cursor-pointer ${
+              activeTab === 'all'
+                ? 'bg-purple-600/30 border-purple-500/50 text-white'
+                : 'bg-white/5 border-purple-500/20 text-gray-400 hover:text-white'
+            }`}
+          >
+            {opp.allTab} ({jobs.length})
+          </button>
+          <button
+            type="button"
+            onClick={() => setActiveTab('saved')}
+            className={`px-3.5 py-2 rounded-xl text-xs font-semibold border transition flex items-center gap-1.5 cursor-pointer ${
+              activeTab === 'saved'
+                ? 'bg-purple-600/30 border-purple-500/50 text-white'
+                : 'bg-white/5 border-purple-500/20 text-gray-400 hover:text-white'
+            }`}
+          >
+            <Bookmark className="w-3.5 h-3.5" />
+            <span>
+              {opp.savedTab} ({savedJobIds.length})
+            </span>
+          </button>
         </div>
       </div>
 
@@ -615,13 +676,14 @@ export default function CandidateOpportunitiesPage() {
                   <button
                     type="button"
                     onClick={() => toggleSaveJob(job.id)}
+                    title={isSaved ? opp.savedBtnLabel : opp.saveBtnLabel}
                     className={`p-2.5 rounded-xl border transition cursor-pointer ${
                       isSaved
-                        ? 'bg-purple-600/30 border-purple-500/50 text-purple-200'
+                        ? 'bg-purple-600/35 border-purple-400/60 text-purple-200'
                         : 'bg-white/5 border-purple-500/20 text-gray-300 hover:text-white'
                     }`}
                   >
-                    <Bookmark className="w-4 h-4" />
+                    <Bookmark className={`w-4 h-4 ${isSaved ? 'fill-purple-300' : ''}`} />
                   </button>
 
                   {alreadyApplied && (
@@ -650,7 +712,6 @@ export default function CandidateOpportunitiesPage() {
         </div>
       )}
 
-      {/* Modal com todos os detalhes da vaga + botão de candidatura */}
       {selectedJob && (
         <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto">
           <div className="w-full max-w-2xl rounded-2xl bg-[#0c0716] border border-purple-500/35 p-6 space-y-5 text-xs my-8 max-h-[90vh] overflow-y-auto">
@@ -751,9 +812,20 @@ export default function CandidateOpportunitiesPage() {
               <button
                 type="button"
                 onClick={() => toggleSaveJob(selectedJob.id)}
-                className="px-3.5 py-2.5 rounded-xl bg-white/5 hover:bg-white/10 border border-purple-500/25 text-xs font-semibold text-gray-200 flex items-center gap-1.5 cursor-pointer"
+                className={`px-3.5 py-2.5 rounded-xl border text-xs font-semibold flex items-center gap-1.5 cursor-pointer transition ${
+                  savedJobIds.includes(selectedJob.id)
+                    ? 'bg-purple-600/35 border-purple-400/60 text-purple-200'
+                    : 'bg-white/5 hover:bg-white/10 border-purple-500/25 text-gray-200'
+                }`}
               >
-                <Bookmark className="w-4 h-4" />
+                <Bookmark
+                  className={`w-4 h-4 ${
+                    savedJobIds.includes(selectedJob.id) ? 'fill-purple-300' : ''
+                  }`}
+                />
+                <span>
+                  {savedJobIds.includes(selectedJob.id) ? opp.savedBtnLabel : opp.saveBtnLabel}
+                </span>
               </button>
 
               {isJobApplied(selectedJob) ? (

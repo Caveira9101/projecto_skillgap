@@ -95,6 +95,12 @@ interface CandidateDocumentItem {
   status_label?: string | null;
 }
 
+interface JobApplicationRow {
+  candidate_id?: string | null;
+  job_title?: string | null;
+  company_id?: string | null;
+}
+
 interface CandidateRecord {
   id: string;
   user_id: string;
@@ -112,6 +118,7 @@ interface CandidateRecord {
   educationList: CandidateEducationItem[];
   experienceList: CandidateExperienceItem[];
   documentsList: CandidateDocumentItem[];
+  appliedJobs: string[];
   languages: string[];
   skills: string[];
   bio?: string;
@@ -289,6 +296,7 @@ const CANDIDATES_COPY: Record<
     viewProfile: string;
     shortlist: string;
     shortlisted: string;
+    appliedBadge: string;
     locationLabel: string;
     residenceLabel: string;
     availabilityLabel: string;
@@ -322,6 +330,7 @@ const CANDIDATES_COPY: Record<
     viewProfile: 'View Profile',
     shortlist: 'Shortlist',
     shortlisted: 'Shortlisted',
+    appliedBadge: 'Applied for',
     locationLabel: 'Location',
     residenceLabel: 'Residence',
     availabilityLabel: 'Availability',
@@ -354,6 +363,7 @@ const CANDIDATES_COPY: Record<
     viewProfile: 'Ver Perfil',
     shortlist: 'Pré-selecionar',
     shortlisted: 'Pré-selecionado',
+    appliedBadge: 'Candidatou-se a',
     locationLabel: 'Localização',
     residenceLabel: 'Residência',
     availabilityLabel: 'Disponibilidade',
@@ -387,6 +397,7 @@ const CANDIDATES_COPY: Record<
     viewProfile: 'Ver Perfil',
     shortlist: 'Preseleccionar',
     shortlisted: 'Preseleccionado',
+    appliedBadge: 'Postulado a',
     locationLabel: 'Ubicación',
     residenceLabel: 'Residencia',
     availabilityLabel: 'Disponibilidad',
@@ -419,6 +430,7 @@ const CANDIDATES_COPY: Record<
     viewProfile: 'Voir le Profil',
     shortlist: 'Présélectionner',
     shortlisted: 'Présélectionné',
+    appliedBadge: 'A postulé à',
     locationLabel: 'Localisation',
     residenceLabel: 'Résidence',
     availabilityLabel: 'Disponibilité',
@@ -451,6 +463,7 @@ const CANDIDATES_COPY: Record<
     viewProfile: 'Profil Ansehen',
     shortlist: 'Vormerken',
     shortlisted: 'Vorgemerkt',
+    appliedBadge: 'Beworben auf',
     locationLabel: 'Standort',
     residenceLabel: 'Wohnort',
     availabilityLabel: 'Verfügbarkeit',
@@ -483,6 +496,7 @@ const CANDIDATES_COPY: Record<
     viewProfile: 'عرض الملف',
     shortlist: 'إضافة للقائمة المختصرة',
     shortlisted: 'في القائمة المختصرة',
+    appliedBadge: 'تقدم لوظيفة',
     locationLabel: 'الموقع',
     residenceLabel: 'السكن',
     availabilityLabel: 'التوفر',
@@ -543,15 +557,17 @@ export default function BusinessCandidatesPage() {
         shortQuery = shortQuery.eq('company_id', resolvedCompanyId);
       }
 
-      const [profRes, candRes, shortRes, eduRes, expRes, docRes, skillRes] = await Promise.all([
-        supabase.from('individual_profiles').select('*'),
-        supabase.from('candidates').select('*'),
-        shortQuery,
-        supabase.from('candidate_education').select('*'),
-        supabase.from('candidate_experience').select('*'),
-        supabase.from('candidate_documents').select('*'),
-        supabase.from('candidate_skills').select('user_id,name')
-      ]);
+      const [profRes, candRes, shortRes, eduRes, expRes, docRes, skillRes, appRes] =
+        await Promise.all([
+          supabase.from('individual_profiles').select('*'),
+          supabase.from('candidates').select('*'),
+          shortQuery,
+          supabase.from('candidate_education').select('*'),
+          supabase.from('candidate_experience').select('*'),
+          supabase.from('candidate_documents').select('*'),
+          supabase.from('candidate_skills').select('user_id,name'),
+          supabase.from('job_applications').select('candidate_id,job_title,company_id')
+        ]);
 
       if (!active) return;
 
@@ -561,6 +577,7 @@ export default function BusinessCandidatesPage() {
       const expRows = (expRes.data as CandidateExperienceItem[]) || [];
       const docRows = (docRes.data as CandidateDocumentItem[]) || [];
       const skillRows = (skillRes.data as CandidateSkillRow[]) || [];
+      const appRows = (appRes.data as JobApplicationRow[]) || [];
 
       const candByUser = new Map<string, CandidateTableRow>();
       for (const c of candRows) {
@@ -601,6 +618,17 @@ export default function BusinessCandidatesPage() {
         skillsByUser.set(key, list);
       }
 
+      const appliedByCandidate = new Map<string, string[]>();
+      for (const app of appRows) {
+        if (!app.candidate_id || !app.job_title?.trim()) continue;
+        const key = String(app.candidate_id);
+        const list = appliedByCandidate.get(key) || [];
+        if (!list.includes(app.job_title.trim())) {
+          list.push(app.job_title.trim());
+        }
+        appliedByCandidate.set(key, list);
+      }
+
       const mapped: CandidateRecord[] = rows.map((p) => {
         const uid = p.user_id || p.id;
         const extraCand = candByUser.get(uid) || candByUser.get(p.id);
@@ -614,6 +642,14 @@ export default function BusinessCandidatesPage() {
         const experienceList = fromExpTable.length > 0 ? fromExpTable : fallbackExp;
 
         const documentsList = docByUser.get(uid) || [];
+
+        const appliedJobs = Array.from(
+          new Set([
+            ...(appliedByCandidate.get(uid) || []),
+            ...(appliedByCandidate.get(p.id) || []),
+            ...(extraCand?.id ? appliedByCandidate.get(String(extraCand.id)) || [] : [])
+          ])
+        );
 
         const profileLangs = normalizeStringArray(p.languages);
         const candLangs = normalizeStringArray(extraCand?.languages);
@@ -659,6 +695,7 @@ export default function BusinessCandidatesPage() {
           educationList,
           experienceList,
           documentsList,
+          appliedJobs,
           languages,
           skills,
           bio: p.bio?.trim() || undefined
@@ -718,6 +755,7 @@ export default function BusinessCandidatesPage() {
         c.availability,
         c.educationSummary,
         c.bio || '',
+        ...c.appliedJobs,
         ...eduText,
         ...expText,
         ...c.languages,
@@ -901,6 +939,19 @@ export default function BusinessCandidatesPage() {
                     </button>
                   </div>
 
+                  {cand.appliedJobs.length > 0 && (
+                    <div className="flex flex-wrap gap-1.5">
+                      {cand.appliedJobs.map((jobName) => (
+                        <span
+                          key={jobName}
+                          className="px-2.5 py-0.5 rounded-full bg-emerald-950/70 border border-emerald-500/35 text-[11px] font-semibold text-emerald-300"
+                        >
+                          {copy.appliedBadge}: {jobName}
+                        </span>
+                      ))}
+                    </div>
+                  )}
+
                   <p className="text-xs text-gray-400">
                     {cand.location} • {cand.experience_years} {copy.years} • {cand.availability}
                   </p>
@@ -971,6 +1022,19 @@ export default function BusinessCandidatesPage() {
                 <X className="w-4 h-4" />
               </button>
             </div>
+
+            {selectedCandidate.appliedJobs.length > 0 && (
+              <div className="flex flex-wrap gap-1.5">
+                {selectedCandidate.appliedJobs.map((jobName) => (
+                  <span
+                    key={jobName}
+                    className="px-2.5 py-1 rounded-lg bg-emerald-950/70 border border-emerald-500/35 text-[11px] font-semibold text-emerald-300"
+                  >
+                    {copy.appliedBadge}: {jobName}
+                  </span>
+                ))}
+              </div>
+            )}
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 border-t border-white/[0.06] pt-3 text-gray-300">
               <div className="flex items-center gap-2">

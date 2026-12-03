@@ -10,7 +10,8 @@ import {
   X,
   Users,
   Clock,
-  Laptop
+  Laptop,
+  AlertCircle
 } from 'lucide-react';
 import { supabase, type LangCode } from '@/lib/business-supabase';
 import { useBusinessDashboardLang } from '../layout';
@@ -63,9 +64,11 @@ const JOBS_COPY: Record<
     skillsPlaceholder: string;
     vacanciesUnit: string;
     createBtn: string;
+    publishingBtn: string;
     cancelBtn: string;
     deleteBtn: string;
     statusActive: string;
+    publishError: string;
   }
 > = {
   en: {
@@ -96,9 +99,11 @@ const JOBS_COPY: Record<
     skillsPlaceholder: 'e.g. Sales, Account Management, English',
     vacanciesUnit: 'openings',
     createBtn: 'Publish Job Position',
+    publishingBtn: 'Publishing...',
     cancelBtn: 'Cancel',
     deleteBtn: 'Remove',
-    statusActive: 'Active'
+    statusActive: 'Active',
+    publishError: 'Could not publish job position. Check Supabase connection or permissions.'
   },
   pt: {
     title: 'Vagas',
@@ -128,9 +133,11 @@ const JOBS_COPY: Record<
     skillsPlaceholder: 'ex: Vendas, Gestão de Conta, Inglês',
     vacanciesUnit: 'vagas',
     createBtn: 'Publicar Vaga',
+    publishingBtn: 'A publicar...',
     cancelBtn: 'Cancelar',
     deleteBtn: 'Remover',
-    statusActive: 'Ativa'
+    statusActive: 'Ativa',
+    publishError: 'Não foi possível publicar a vaga. Verifica a ligação ou permissões no Supabase.'
   },
   es: {
     title: 'Puestos',
@@ -160,9 +167,11 @@ const JOBS_COPY: Record<
     skillsPlaceholder: 'ej: Ventas, Gestión de Cuentas, Inglés',
     vacanciesUnit: 'plazas',
     createBtn: 'Publicar Puesto',
+    publishingBtn: 'Publicando...',
     cancelBtn: 'Cancelar',
     deleteBtn: 'Eliminar',
-    statusActive: 'Activo'
+    statusActive: 'Activo',
+    publishError: 'No se pudo publicar el puesto. Revisa la conexión o permisos en Supabase.'
   },
   fr: {
     title: 'Postes',
@@ -192,9 +201,11 @@ const JOBS_COPY: Record<
     skillsPlaceholder: 'ex : Vente, Gestion de Compte, Anglais',
     vacanciesUnit: 'postes',
     createBtn: 'Publier le Poste',
+    publishingBtn: 'Publication...',
     cancelBtn: 'Annuler',
     deleteBtn: 'Supprimer',
-    statusActive: 'Actif'
+    statusActive: 'Actif',
+    publishError: 'Impossible de publier le poste. Vérifiez Supabase.'
   },
   de: {
     title: 'Stellenpositionen',
@@ -224,9 +235,11 @@ const JOBS_COPY: Record<
     skillsPlaceholder: 'z.B. Vertrieb, Account Management, Englisch',
     vacanciesUnit: 'Stellen',
     createBtn: 'Stelle Veröffentlichen',
+    publishingBtn: 'Wird veröffentlicht...',
     cancelBtn: 'Abbrechen',
     deleteBtn: 'Entfernen',
-    statusActive: 'Aktiv'
+    statusActive: 'Aktiv',
+    publishError: 'Stelle konnte nicht veröffentlicht werden. Prüfen Sie Supabase.'
   },
   ar: {
     title: 'الوظائف الشاغرة',
@@ -256,9 +269,11 @@ const JOBS_COPY: Record<
     skillsPlaceholder: 'مثال: المبيعات، إدارة الحسابات، الإنجليزية',
     vacanciesUnit: 'شواغر',
     createBtn: 'نشر الوظيفة',
+    publishingBtn: 'جاري النشر...',
     cancelBtn: 'إلغاء',
     deleteBtn: 'حذف',
-    statusActive: 'نشط'
+    statusActive: 'نشط',
+    publishError: 'تعذر نشر الوظيفة. يرجى التحقق من اتصال Supabase.'
   }
 };
 
@@ -281,6 +296,7 @@ export default function BusinessJobPositionsPage() {
   const [requirements, setRequirements] = useState('');
   const [skillsInput, setSkillsInput] = useState('');
   const [saving, setSaving] = useState(false);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   const formatWorkMode = (mode?: string | null) => {
     if (mode === 'remoto' || mode === 'remote') return copy.modeRemoto;
@@ -303,8 +319,9 @@ export default function BusinessJobPositionsPage() {
 
   const handleCreateJob = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!title.trim()) return;
+    if (!title.trim() || saving) return;
     setSaving(true);
+    setErrorMsg(null);
 
     const parsedSkills = skillsInput
       .split(',')
@@ -312,56 +329,58 @@ export default function BusinessJobPositionsPage() {
       .filter(Boolean);
 
     try {
-      if (supabase) {
-        let resolvedCompanyId: string | null = null;
-        let resolvedCompanyName: string | null = null;
+      if (!supabase) throw new Error('Supabase not configured');
 
-        const { data: authData } = await supabase.auth.getUser();
-        const uid = authData?.user?.id;
-        if (uid) {
-          resolvedCompanyId = uid;
-          const { data: compRow } = await supabase
-            .from('companies')
-            .select('id,name')
-            .eq('id', uid)
-            .maybeSingle();
+      let resolvedCompanyId: string | null = null;
+      let resolvedCompanyName: string | null = null;
 
-          if (compRow?.name) {
-            resolvedCompanyName = compRow.name;
-          } else {
-            resolvedCompanyName =
-              authData?.user?.user_metadata?.company_name ||
-              authData?.user?.user_metadata?.full_name ||
-              null;
-          }
-        }
+      const { data: authData } = await supabase.auth.getUser();
+      const uid = authData?.user?.id;
+      if (uid) {
+        resolvedCompanyId = uid;
+        const { data: compRow } = await supabase
+          .from('companies')
+          .select('id,name')
+          .eq('id', uid)
+          .maybeSingle();
 
-        const payload = {
-          company_id: resolvedCompanyId,
-          company_name: resolvedCompanyName,
-          title: title.trim(),
-          department: department.trim() || 'General',
-          location: location.trim() || 'Remote',
-          work_mode: workMode,
-          job_type: jobType.trim() || 'Full-time',
-          experience_level: experienceLevel.trim() || '',
-          vacancies_count: Math.max(1, Number(vacanciesCount) || 1),
-          description: description.trim(),
-          requirements: requirements.trim(),
-          status: 'active',
-          required_skills: parsedSkills,
-        };
-
-        const { data } = await supabase
-          .from('job_positions')
-          .insert(payload)
-          .select('*')
-          .single();
-
-        if (data) {
-          setJobs((prev) => [data as JobPositionItem, ...prev]);
+        if (compRow?.name) {
+          resolvedCompanyName = compRow.name;
+        } else {
+          resolvedCompanyName =
+            authData?.user?.user_metadata?.company_name ||
+            authData?.user?.user_metadata?.full_name ||
+            'SkillGap Partner Company';
         }
       }
+
+      const payload = {
+        company_id: resolvedCompanyId,
+        company_name: resolvedCompanyName,
+        title: title.trim(),
+        department: department.trim() || 'General',
+        location: location.trim() || 'Remote',
+        work_mode: workMode,
+        job_type: jobType.trim() || 'Full-time',
+        experience_level: experienceLevel.trim() || '',
+        vacancies_count: Math.max(1, Number(vacanciesCount) || 1),
+        description: description.trim(),
+        requirements: requirements.trim(),
+        status: 'active',
+        required_skills: parsedSkills,
+      };
+
+      const { data, error } = await supabase
+        .from('job_positions')
+        .insert(payload)
+        .select('*')
+        .single();
+
+      if (error || !data) {
+        throw error || new Error('Insert failed');
+      }
+
+      setJobs((prev) => [data as JobPositionItem, ...prev]);
 
       setTitle('');
       setDepartment('');
@@ -374,6 +393,8 @@ export default function BusinessJobPositionsPage() {
       setRequirements('');
       setSkillsInput('');
       setModalOpen(false);
+    } catch (err: any) {
+      setErrorMsg(err?.message ? `${copy.publishError} (${err.message})` : copy.publishError);
     } finally {
       setSaving(false);
     }
@@ -404,7 +425,10 @@ export default function BusinessJobPositionsPage() {
 
           <button
             type="button"
-            onClick={() => setModalOpen(true)}
+            onClick={() => {
+              setErrorMsg(null);
+              setModalOpen(true);
+            }}
             className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#6d28d9] hover:bg-[#7c3aed] text-xs font-bold text-white transition cursor-pointer"
           >
             <Plus className="w-4 h-4" />
@@ -523,6 +547,13 @@ export default function BusinessJobPositionsPage() {
                 <X className="w-4 h-4" />
               </button>
             </div>
+
+            {errorMsg && (
+              <div className="p-3 rounded-xl bg-red-950/40 border border-red-500/35 text-red-300 text-xs flex items-center gap-2">
+                <AlertCircle className="w-4 h-4 shrink-0" />
+                <span>{errorMsg}</span>
+              </div>
+            )}
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
               <div className="space-y-1">
@@ -651,7 +682,7 @@ export default function BusinessJobPositionsPage() {
                 disabled={saving}
                 className="px-4 py-2 rounded-xl bg-[#6d28d9] hover:bg-[#7c3aed] disabled:opacity-50 text-white font-bold cursor-pointer"
               >
-                {copy.createBtn}
+                {saving ? copy.publishingBtn : copy.createBtn}
               </button>
             </div>
           </form>
