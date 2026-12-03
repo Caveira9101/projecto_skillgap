@@ -7,18 +7,30 @@ import {
   MapPin,
   Layers,
   Trash2,
-  X
+  X,
+  Users,
+  Clock,
+  Laptop
 } from 'lucide-react';
 import { supabase, type LangCode } from '@/lib/business-supabase';
 import { useBusinessDashboardLang } from '../layout';
 
 interface JobPositionItem {
   id: string;
+  company_id?: string | null;
+  company_name?: string | null;
   title: string;
   department: string;
   location: string;
+  work_mode?: string | null;
+  job_type?: string | null;
+  experience_level?: string | null;
+  vacancies_count?: number | null;
+  description?: string | null;
+  requirements?: string | null;
   status: string;
   required_skills: string[];
+  created_at?: string;
 }
 
 const JOBS_COPY: Record<
@@ -34,8 +46,22 @@ const JOBS_COPY: Record<
     jobTitleLabel: string;
     departmentLabel: string;
     locationLabel: string;
+    workModeLabel: string;
+    modePresencial: string;
+    modeRemoto: string;
+    modeHibrido: string;
+    jobTypeLabel: string;
+    jobTypePlaceholder: string;
+    experienceLabel: string;
+    experiencePlaceholder: string;
+    vacanciesLabel: string;
+    descriptionLabel: string;
+    descriptionPlaceholder: string;
+    requirementsLabel: string;
+    requirementsPlaceholder: string;
     skillsLabel: string;
     skillsPlaceholder: string;
+    vacanciesUnit: string;
     createBtn: string;
     cancelBtn: string;
     deleteBtn: string;
@@ -53,8 +79,22 @@ const JOBS_COPY: Record<
     jobTitleLabel: 'Job Title',
     departmentLabel: 'Department',
     locationLabel: 'Location',
+    workModeLabel: 'Work Mode',
+    modePresencial: 'On-site',
+    modeRemoto: 'Remote',
+    modeHibrido: 'Hybrid',
+    jobTypeLabel: 'Contract / Job Type',
+    jobTypePlaceholder: 'e.g. Full-time, Part-time, Internship',
+    experienceLabel: 'Required Experience',
+    experiencePlaceholder: 'e.g. 2+ years, Junior, Mid-level, Senior',
+    vacanciesLabel: 'Number of Vacancies',
+    descriptionLabel: 'Job Description & Responsibilities',
+    descriptionPlaceholder: 'Describe the role, daily tasks, team context, and benefits...',
+    requirementsLabel: 'Requirements & Qualifications',
+    requirementsPlaceholder: 'List education, certifications, languages, and mandatory criteria...',
     skillsLabel: 'Required Skills (comma-separated)',
     skillsPlaceholder: 'e.g. Sales, Account Management, English',
+    vacanciesUnit: 'openings',
     createBtn: 'Publish Job Position',
     cancelBtn: 'Cancel',
     deleteBtn: 'Remove',
@@ -71,8 +111,22 @@ const JOBS_COPY: Record<
     jobTitleLabel: 'Título da Vaga',
     departmentLabel: 'Departamento',
     locationLabel: 'Localização',
+    workModeLabel: 'Modalidade de Trabalho',
+    modePresencial: 'Presencial',
+    modeRemoto: 'Remoto',
+    modeHibrido: 'Híbrido',
+    jobTypeLabel: 'Tipo de Contrato',
+    jobTypePlaceholder: 'ex: Tempo Integral, Meio Período, Estágio',
+    experienceLabel: 'Experiência Exigida',
+    experiencePlaceholder: 'ex: 2+ anos, Júnior, Pleno, Sénior',
+    vacanciesLabel: 'Número de Vagas a Preencher',
+    descriptionLabel: 'Descrição da Vaga e Responsabilidades',
+    descriptionPlaceholder: 'Descreve a função, atividades diárias, contexto da equipa e benefícios...',
+    requirementsLabel: 'Requisitos e Qualificações',
+    requirementsPlaceholder: 'Indica formação académica, certificações, idiomas e critérios obrigatórios...',
     skillsLabel: 'Competências Exigidas (separadas por vírgula)',
     skillsPlaceholder: 'ex: Vendas, Gestão de Conta, Inglês',
+    vacanciesUnit: 'vagas',
     createBtn: 'Publicar Vaga',
     cancelBtn: 'Cancelar',
     deleteBtn: 'Remover',
@@ -89,8 +143,22 @@ const JOBS_COPY: Record<
     jobTitleLabel: 'Título del Puesto',
     departmentLabel: 'Departamento',
     locationLabel: 'Ubicación',
+    workModeLabel: 'Modalidad de Trabajo',
+    modePresencial: 'Presencial',
+    modeRemoto: 'Remoto',
+    modeHibrido: 'Híbrido',
+    jobTypeLabel: 'Tipo de Contrato',
+    jobTypePlaceholder: 'ej: Tiempo Completo, Medio Tiempo, Prácticas',
+    experienceLabel: 'Experiencia Requerida',
+    experiencePlaceholder: 'ej: 2+ años, Junior, Semi-Senior, Senior',
+    vacanciesLabel: 'Plazas Disponibles',
+    descriptionLabel: 'Descripción del Puesto y Responsabilidades',
+    descriptionPlaceholder: 'Describe el rol, tareas diarias, equipo y beneficios...',
+    requirementsLabel: 'Requisitos y Calificaciones',
+    requirementsPlaceholder: 'Indica estudios, certificaciones, idiomas y criterios obligatorios...',
     skillsLabel: 'Habilidades Requeridas (separadas por coma)',
     skillsPlaceholder: 'ej: Ventas, Gestión de Cuentas, Inglés',
+    vacanciesUnit: 'plazas',
     createBtn: 'Publicar Puesto',
     cancelBtn: 'Cancelar',
     deleteBtn: 'Eliminar',
@@ -107,8 +175,22 @@ const JOBS_COPY: Record<
     jobTitleLabel: 'Intitulé du Poste',
     departmentLabel: 'Département',
     locationLabel: 'Localisation',
+    workModeLabel: 'Modalité de Travail',
+    modePresencial: 'Présentiel',
+    modeRemoto: 'Télétravail',
+    modeHibrido: 'Hybride',
+    jobTypeLabel: 'Type de Contrat',
+    jobTypePlaceholder: 'ex : Temps plein, Temps partiel, Stage',
+    experienceLabel: 'Expérience Requise',
+    experiencePlaceholder: 'ex : 2+ ans, Junior, Confirmé, Senior',
+    vacanciesLabel: 'Nombre de Postes à Pourvoir',
+    descriptionLabel: 'Description du Poste et Missions',
+    descriptionPlaceholder: 'Décrivez le rôle, les missions quotidiennes et les avantages...',
+    requirementsLabel: 'Prérequis et Qualifications',
+    requirementsPlaceholder: 'Indiquez diplômes, certifications, langues et critères obligatoires...',
     skillsLabel: 'Compétences Requises (séparées par des virgules)',
     skillsPlaceholder: 'ex : Vente, Gestion de Compte, Anglais',
+    vacanciesUnit: 'postes',
     createBtn: 'Publier le Poste',
     cancelBtn: 'Annuler',
     deleteBtn: 'Supprimer',
@@ -125,8 +207,22 @@ const JOBS_COPY: Record<
     jobTitleLabel: 'Stellentitel',
     departmentLabel: 'Abteilung',
     locationLabel: 'Standort',
+    workModeLabel: 'Arbeitsmodell',
+    modePresencial: 'Vor Ort',
+    modeRemoto: 'Remote',
+    modeHibrido: 'Hybrid',
+    jobTypeLabel: 'Vertragsart',
+    jobTypePlaceholder: 'z.B. Vollzeit, Teilzeit, Praktikum',
+    experienceLabel: 'Erforderliche Erfahrung',
+    experiencePlaceholder: 'z.B. 2+ Jahre, Junior, Mid-Level, Senior',
+    vacanciesLabel: 'Anzahl offener Stellen',
+    descriptionLabel: 'Stellenbeschreibung & Aufgaben',
+    descriptionPlaceholder: 'Beschreiben Sie Rolle, tägliche Aufgaben, Team und Vorteile...',
+    requirementsLabel: 'Anforderungen & Qualifikationen',
+    requirementsPlaceholder: 'Nennen Sie Ausbildung, Zertifikate, Sprachen und Pflichtkriterien...',
     skillsLabel: 'Erforderliche Skills (kommagetrennt)',
     skillsPlaceholder: 'z.B. Vertrieb, Account Management, Englisch',
+    vacanciesUnit: 'Stellen',
     createBtn: 'Stelle Veröffentlichen',
     cancelBtn: 'Abbrechen',
     deleteBtn: 'Entfernen',
@@ -143,8 +239,22 @@ const JOBS_COPY: Record<
     jobTitleLabel: 'المسمى الوظيفي',
     departmentLabel: 'القسم',
     locationLabel: 'الموقع',
+    workModeLabel: 'نمط العمل',
+    modePresencial: 'حضوري',
+    modeRemoto: 'عن بُعد',
+    modeHibrido: 'هجين',
+    jobTypeLabel: 'نوع العقد',
+    jobTypePlaceholder: 'مثال: دوام كامل، دوام جزئي، تدريب',
+    experienceLabel: 'الخبرة المطلوبة',
+    experiencePlaceholder: 'مثال: سنتان فأكثر، مبتدئ، متوسط، خبير',
+    vacanciesLabel: 'عدد الشواغر المطلوبة',
+    descriptionLabel: 'وصف الوظيفة والمسؤوليات',
+    descriptionPlaceholder: 'اشرح الدور الوظيفي والمهام اليومية وبيئة العمل والمزايا...',
+    requirementsLabel: 'المتطلبات والمؤهلات',
+    requirementsPlaceholder: 'اذكر المؤهل العلمي والشهادات واللغات والمعايير الأساسية...',
     skillsLabel: 'المهارات المطلوبة (مفصولة بفاصلة)',
     skillsPlaceholder: 'مثال: المبيعات، إدارة الحسابات، الإنجليزية',
+    vacanciesUnit: 'شواغر',
     createBtn: 'نشر الوظيفة',
     cancelBtn: 'إلغاء',
     deleteBtn: 'حذف',
@@ -159,18 +269,32 @@ export default function BusinessJobPositionsPage() {
 
   const [jobs, setJobs] = useState<JobPositionItem[]>([]);
   const [modalOpen, setModalOpen] = useState(false);
+
   const [title, setTitle] = useState('');
   const [department, setDepartment] = useState('');
   const [location, setLocation] = useState('');
+  const [workMode, setWorkMode] = useState<'presencial' | 'remoto' | 'hibrido'>('presencial');
+  const [jobType, setJobType] = useState('');
+  const [experienceLevel, setExperienceLevel] = useState('');
+  const [vacanciesCount, setVacanciesCount] = useState(1);
+  const [description, setDescription] = useState('');
+  const [requirements, setRequirements] = useState('');
   const [skillsInput, setSkillsInput] = useState('');
   const [saving, setSaving] = useState(false);
+
+  const formatWorkMode = (mode?: string | null) => {
+    if (mode === 'remoto' || mode === 'remote') return copy.modeRemoto;
+    if (mode === 'hibrido' || mode === 'hybrid') return copy.modeHibrido;
+    return copy.modePresencial;
+  };
 
   useEffect(() => {
     async function loadJobs() {
       if (!supabase) return;
       const { data } = await supabase
         .from('job_positions')
-        .select('id,title,department,location,status,required_skills');
+        .select('*')
+        .order('created_at', { ascending: false });
       setJobs((data as JobPositionItem[]) || []);
     }
 
@@ -189,16 +313,49 @@ export default function BusinessJobPositionsPage() {
 
     try {
       if (supabase) {
+        let resolvedCompanyId: string | null = null;
+        let resolvedCompanyName: string | null = null;
+
+        const { data: authData } = await supabase.auth.getUser();
+        const uid = authData?.user?.id;
+        if (uid) {
+          resolvedCompanyId = uid;
+          const { data: compRow } = await supabase
+            .from('companies')
+            .select('id,name')
+            .eq('id', uid)
+            .maybeSingle();
+
+          if (compRow?.name) {
+            resolvedCompanyName = compRow.name;
+          } else {
+            resolvedCompanyName =
+              authData?.user?.user_metadata?.company_name ||
+              authData?.user?.user_metadata?.full_name ||
+              null;
+          }
+        }
+
+        const payload = {
+          company_id: resolvedCompanyId,
+          company_name: resolvedCompanyName,
+          title: title.trim(),
+          department: department.trim() || 'General',
+          location: location.trim() || 'Remote',
+          work_mode: workMode,
+          job_type: jobType.trim() || 'Full-time',
+          experience_level: experienceLevel.trim() || '',
+          vacancies_count: Math.max(1, Number(vacanciesCount) || 1),
+          description: description.trim(),
+          requirements: requirements.trim(),
+          status: 'active',
+          required_skills: parsedSkills,
+        };
+
         const { data } = await supabase
           .from('job_positions')
-          .insert({
-            title: title.trim(),
-            department: department.trim() || 'General',
-            location: location.trim() || 'Remote',
-            status: 'active',
-            required_skills: parsedSkills
-          })
-          .select('id,title,department,location,status,required_skills')
+          .insert(payload)
+          .select('*')
           .single();
 
         if (data) {
@@ -209,6 +366,12 @@ export default function BusinessJobPositionsPage() {
       setTitle('');
       setDepartment('');
       setLocation('');
+      setWorkMode('presencial');
+      setJobType('');
+      setExperienceLevel('');
+      setVacanciesCount(1);
+      setDescription('');
+      setRequirements('');
       setSkillsInput('');
       setModalOpen(false);
     } finally {
@@ -278,14 +441,44 @@ export default function BusinessJobPositionsPage() {
                           <MapPin className="w-3 h-3 text-purple-400" />
                           {job.location}
                         </span>
+                        <span className="inline-flex items-center gap-1">
+                          <Laptop className="w-3 h-3 text-purple-400" />
+                          {formatWorkMode(job.work_mode)}
+                        </span>
                       </div>
                     </div>
                   </div>
 
-                  <span className="px-2.5 py-0.5 rounded-full bg-emerald-950/70 border border-emerald-500/35 text-[11px] font-semibold text-emerald-300">
+                  <span className="px-2.5 py-0.5 rounded-full bg-emerald-950/70 border border-emerald-500/35 text-[11px] font-semibold text-emerald-300 shrink-0">
                     {copy.statusActive}
                   </span>
                 </div>
+
+                <div className="flex flex-wrap items-center gap-2 text-[11px] text-gray-300">
+                  {job.job_type && (
+                    <span className="px-2 py-0.5 rounded bg-white/5 border border-white/10">
+                      {job.job_type}
+                    </span>
+                  )}
+                  {job.experience_level && (
+                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-white/5 border border-white/10">
+                      <Clock className="w-3 h-3 text-purple-400" />
+                      {job.experience_level}
+                    </span>
+                  )}
+                  {typeof job.vacancies_count === 'number' && job.vacancies_count > 0 && (
+                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-white/5 border border-white/10">
+                      <Users className="w-3 h-3 text-purple-400" />
+                      {job.vacancies_count} {copy.vacanciesUnit}
+                    </span>
+                  )}
+                </div>
+
+                {job.description && (
+                  <p className="text-xs text-gray-300 line-clamp-2 leading-relaxed">
+                    {job.description}
+                  </p>
+                )}
 
                 <div className="flex flex-wrap gap-1.5 pt-1">
                   {(job.required_skills || []).map((sk) => (
@@ -315,10 +508,10 @@ export default function BusinessJobPositionsPage() {
       )}
 
       {modalOpen && (
-        <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+        <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto">
           <form
             onSubmit={handleCreateJob}
-            className="w-full max-w-md rounded-2xl bg-[#0c0716] border border-purple-500/35 p-6 space-y-4 text-xs"
+            className="w-full max-w-2xl rounded-2xl bg-[#0c0716] border border-purple-500/35 p-6 space-y-4 text-xs my-8 max-h-[90vh] overflow-y-auto"
           >
             <div className="flex items-center justify-between">
               <h3 className="text-base font-bold text-white">{copy.modalTitle}</h3>
@@ -331,34 +524,106 @@ export default function BusinessJobPositionsPage() {
               </button>
             </div>
 
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+              <div className="space-y-1">
+                <label className="text-gray-300 font-semibold">{copy.jobTitleLabel} *</label>
+                <input
+                  type="text"
+                  required
+                  value={title}
+                  onChange={(e) => setTitle(e.target.value)}
+                  className="w-full px-3.5 py-2 rounded-xl bg-[#080410] border border-purple-500/30 text-white focus:outline-none focus:border-purple-400"
+                />
+              </div>
+
+              <div className="space-y-1">
+                <label className="text-gray-300 font-semibold">{copy.departmentLabel}</label>
+                <input
+                  type="text"
+                  value={department}
+                  onChange={(e) => setDepartment(e.target.value)}
+                  className="w-full px-3.5 py-2 rounded-xl bg-[#080410] border border-purple-500/30 text-white focus:outline-none focus:border-purple-400"
+                />
+              </div>
+
+              <div className="space-y-1">
+                <label className="text-gray-300 font-semibold">{copy.locationLabel}</label>
+                <input
+                  type="text"
+                  value={location}
+                  onChange={(e) => setLocation(e.target.value)}
+                  className="w-full px-3.5 py-2 rounded-xl bg-[#080410] border border-purple-500/30 text-white focus:outline-none focus:border-purple-400"
+                />
+              </div>
+
+              <div className="space-y-1">
+                <label className="text-gray-300 font-semibold">{copy.workModeLabel}</label>
+                <select
+                  value={workMode}
+                  onChange={(e) =>
+                    setWorkMode(e.target.value as 'presencial' | 'remoto' | 'hibrido')
+                  }
+                  className="w-full px-3.5 py-2 rounded-xl bg-[#080410] border border-purple-500/30 text-white focus:outline-none focus:border-purple-400"
+                >
+                  <option value="presencial">{copy.modePresencial}</option>
+                  <option value="remoto">{copy.modeRemoto}</option>
+                  <option value="hibrido">{copy.modeHibrido}</option>
+                </select>
+              </div>
+
+              <div className="space-y-1">
+                <label className="text-gray-300 font-semibold">{copy.jobTypeLabel}</label>
+                <input
+                  type="text"
+                  value={jobType}
+                  onChange={(e) => setJobType(e.target.value)}
+                  placeholder={copy.jobTypePlaceholder}
+                  className="w-full px-3.5 py-2 rounded-xl bg-[#080410] border border-purple-500/30 text-white placeholder-gray-500 focus:outline-none focus:border-purple-400"
+                />
+              </div>
+
+              <div className="space-y-1">
+                <label className="text-gray-300 font-semibold">{copy.experienceLabel}</label>
+                <input
+                  type="text"
+                  value={experienceLevel}
+                  onChange={(e) => setExperienceLevel(e.target.value)}
+                  placeholder={copy.experiencePlaceholder}
+                  className="w-full px-3.5 py-2 rounded-xl bg-[#080410] border border-purple-500/30 text-white placeholder-gray-500 focus:outline-none focus:border-purple-400"
+                />
+              </div>
+
+              <div className="space-y-1 sm:col-span-2">
+                <label className="text-gray-300 font-semibold">{copy.vacanciesLabel}</label>
+                <input
+                  type="number"
+                  min={1}
+                  value={vacanciesCount}
+                  onChange={(e) => setVacanciesCount(Math.max(1, Number(e.target.value) || 1))}
+                  className="w-full px-3.5 py-2 rounded-xl bg-[#080410] border border-purple-500/30 text-white focus:outline-none focus:border-purple-400"
+                />
+              </div>
+            </div>
+
             <div className="space-y-1">
-              <label className="text-gray-300 font-semibold">{copy.jobTitleLabel}</label>
-              <input
-                type="text"
-                required
-                value={title}
-                onChange={(e) => setTitle(e.target.value)}
-                className="w-full px-3.5 py-2 rounded-xl bg-[#080410] border border-purple-500/30 text-white focus:outline-none focus:border-purple-400"
+              <label className="text-gray-300 font-semibold">{copy.descriptionLabel}</label>
+              <textarea
+                rows={3}
+                value={description}
+                onChange={(e) => setDescription(e.target.value)}
+                placeholder={copy.descriptionPlaceholder}
+                className="w-full px-3.5 py-2 rounded-xl bg-[#080410] border border-purple-500/30 text-white placeholder-gray-500 focus:outline-none focus:border-purple-400"
               />
             </div>
 
             <div className="space-y-1">
-              <label className="text-gray-300 font-semibold">{copy.departmentLabel}</label>
-              <input
-                type="text"
-                value={department}
-                onChange={(e) => setDepartment(e.target.value)}
-                className="w-full px-3.5 py-2 rounded-xl bg-[#080410] border border-purple-500/30 text-white focus:outline-none focus:border-purple-400"
-              />
-            </div>
-
-            <div className="space-y-1">
-              <label className="text-gray-300 font-semibold">{copy.locationLabel}</label>
-              <input
-                type="text"
-                value={location}
-                onChange={(e) => setLocation(e.target.value)}
-                className="w-full px-3.5 py-2 rounded-xl bg-[#080410] border border-purple-500/30 text-white focus:outline-none focus:border-purple-400"
+              <label className="text-gray-300 font-semibold">{copy.requirementsLabel}</label>
+              <textarea
+                rows={3}
+                value={requirements}
+                onChange={(e) => setRequirements(e.target.value)}
+                placeholder={copy.requirementsPlaceholder}
+                className="w-full px-3.5 py-2 rounded-xl bg-[#080410] border border-purple-500/30 text-white placeholder-gray-500 focus:outline-none focus:border-purple-400"
               />
             </div>
 
