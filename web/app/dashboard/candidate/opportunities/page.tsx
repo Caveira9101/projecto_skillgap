@@ -461,11 +461,23 @@ export default function CandidateOpportunitiesPage() {
 
       if (error) throw error;
 
+      const candidateLabel = candidate?.fullName || 'Candidate';
+      await supabase.from('company_notifications').insert({
+        company_id: job.company_id || userId,
+        candidate_id: userId,
+        candidate_name: candidateLabel,
+        job_id: job.id,
+        job_title: job.title,
+        title: `${candidateLabel} — ${job.title}`,
+        message: `${candidateLabel} applied for ${job.title}.`,
+        is_read: false,
+      });
+
       if (job.company_id) {
         await supabase.from('notifications').insert({
           user_id: job.company_id,
           title: `New Application: ${job.title}`,
-          body: `${candidate?.fullName || 'A candidate'} applied for ${job.title}.`,
+          body: `${candidateLabel} applied for ${job.title}.`,
           is_read: false,
         });
       }

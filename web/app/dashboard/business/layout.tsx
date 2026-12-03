@@ -1,9 +1,9 @@
 'use client';
 
-import React, { useState, useEffect, useCallback, createContext, useContext } from 'react';
+import React, { useState, useEffect, useCallback, createContext, useContext, useRef } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
-import { usePathname } from 'next/navigation';
+import { usePathname, useRouter } from 'next/navigation';
 import {
   Search,
   LayoutGrid,
@@ -21,7 +21,8 @@ import {
   X,
   Globe,
   LogOut,
-  Sparkles
+  Sparkles,
+  CheckCheck
 } from 'lucide-react';
 import {
   supabase,
@@ -30,10 +31,26 @@ import {
   type B2BPlanConfig
 } from '@/lib/business-supabase';
 
+interface CompanyNotificationItem {
+  id: string;
+  company_id?: string | null;
+  candidate_id?: string | null;
+  candidate_name?: string | null;
+  job_id?: string | null;
+  job_title?: string | null;
+  title: string;
+  message?: string | null;
+  is_read: boolean;
+  created_at?: string | null;
+}
+
 const BUSINESS_TRANSLATIONS: Record<LangCode, any> = {
   en: {
     accountSub: 'Company Account',
     planLabel: 'Plan',
+    notificationsTitle: 'Notifications',
+    notificationsEmpty: 'No application notifications yet.',
+    markAllRead: 'Mark all read',
     nav: {
       findTalent: 'Find Talent',
       overview: 'Overview',
@@ -66,6 +83,9 @@ const BUSINESS_TRANSLATIONS: Record<LangCode, any> = {
   pt: {
     accountSub: 'Conta Empresarial',
     planLabel: 'Plano',
+    notificationsTitle: 'Notificações',
+    notificationsEmpty: 'Ainda não há notificações de candidaturas.',
+    markAllRead: 'Marcar como lidas',
     nav: {
       findTalent: 'Encontrar Talento',
       overview: 'Visão Geral',
@@ -98,6 +118,9 @@ const BUSINESS_TRANSLATIONS: Record<LangCode, any> = {
   es: {
     accountSub: 'Cuenta de Empresa',
     planLabel: 'Plan',
+    notificationsTitle: 'Notificaciones',
+    notificationsEmpty: 'Aún no hay notificaciones de postulaciones.',
+    markAllRead: 'Marcar como leídas',
     nav: {
       findTalent: 'Buscar Talento',
       overview: 'Resumen',
@@ -130,6 +153,9 @@ const BUSINESS_TRANSLATIONS: Record<LangCode, any> = {
   fr: {
     accountSub: 'Compte Entreprise',
     planLabel: 'Offre',
+    notificationsTitle: 'Notifications',
+    notificationsEmpty: 'Aucune notification de candidature pour le moment.',
+    markAllRead: 'Tout marquer comme lu',
     nav: {
       findTalent: 'Trouver des Talents',
       overview: "Vue d'ensemble",
@@ -162,6 +188,9 @@ const BUSINESS_TRANSLATIONS: Record<LangCode, any> = {
   de: {
     accountSub: 'Unternehmenskonto',
     planLabel: 'Tarif',
+    notificationsTitle: 'Benachrichtigungen',
+    notificationsEmpty: 'Noch keine Bewerbungsbenachrichtigungen.',
+    markAllRead: 'Alle als gelesen markieren',
     nav: {
       findTalent: 'Talente Finden',
       overview: 'Übersicht',
@@ -194,6 +223,9 @@ const BUSINESS_TRANSLATIONS: Record<LangCode, any> = {
   ar: {
     accountSub: 'حساب شركة',
     planLabel: 'الباقة',
+    notificationsTitle: 'الإشعارات',
+    notificationsEmpty: 'لا توجد إشعارات تقديم حتى الآن.',
+    markAllRead: 'تحديد الكل كمقروء',
     nav: {
       findTalent: 'البحث عن المواهب',
       overview: 'نظرة عامة',
@@ -262,9 +294,23 @@ export default function BusinessDashboardLayout({ children }: { children: React.
   const [companyName, setCompanyName] = useState<string>('');
   const [companyLogoUrl, setCompanyLogoUrl] = useState<string>('');
   const [activePlan, setActivePlan] = useState<B2BPlanConfig | null>(null);
+  const [notifications, setNotifications] = useState<CompanyNotificationItem[]>([]);
+  const [notifOpen, setNotifOpen] = useState(false);
+  const notifRef = useRef<HTMLDivElement | null>(null);
   const pathname = usePathname();
+  const router = useRouter();
   const t = BUSINESS_TRANSLATIONS[lang] || BUSINESS_TRANSLATIONS['en'];
   const isRtl = lang === 'ar';
+
+  const loadNotifications = useCallback(async () => {
+    if (!supabase) return;
+    const { data } = await supabase
+      .from('company_notifications')
+      .select('*')
+      .order('created_at', { ascending: false })
+      .limit(20);
+    setNotifications((data as CompanyNotificationItem[]) || []);
+  }, []);
 
   const loadWorkspaceData = useCallback(async () => {
     const sub = await fetchActiveCompanySubscription();
@@ -294,11 +340,73 @@ export default function BusinessDashboardLayout({ children }: { children: React.
         setCompanyLogoUrl(profRes.data?.logo_url || '');
       }
     }
-  }, []);
+
+    await loadNotifications();
+  }, [loadNotifications]);
 
   useEffect(() => {
     loadWorkspaceData();
   }, [loadWorkspaceData, pathname]);
+
+  useEffect(() => {
+    if (!supabase) return;
+    const channel = supabase
+      .channel('company-notifications-rt')
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'company_notifications' },
+        () => {
+          loadNotifications();
+        }
+      )
+      .subscribe();
+
+    return () => {
+      supabase?.removeChannel(channel);
+    };
+  }, [loadNotifications]);
+
+  useEffect(() => {
+    function handleOutsideClick(e: MouseEvent) {
+      if (notifRef.current && !notifRef.current.contains(e.target as Node)) {
+        setNotifOpen(false);
+      }
+    }
+    if (notifOpen) {
+      document.addEventListener('mousedown', handleOutsideClick);
+    }
+    return () => document.removeEventListener('mousedown', handleOutsideClick);
+  }, [notifOpen]);
+
+  const unreadCount = notifications.filter((n) => !n.is_read).length;
+
+  const markAsRead = async (id: string) => {
+    setNotifications((prev) => prev.map((n) => (n.id === id ? { ...n, is_read: true } : n)));
+    if (supabase) {
+      await supabase.from('company_notifications').update({ is_read: true }).eq('id', id);
+    }
+  };
+
+  const markAllAsRead = async () => {
+    const unreadIds = notifications.filter((n) => !n.is_read).map((n) => n.id);
+    if (unreadIds.length === 0) return;
+    setNotifications((prev) => prev.map((n) => ({ ...n, is_read: true })));
+    if (supabase) {
+      await supabase.from('company_notifications').update({ is_read: true }).in('id', unreadIds);
+    }
+  };
+
+  const handleNotificationClick = async (item: CompanyNotificationItem) => {
+    if (!item.is_read) {
+      await markAsRead(item.id);
+    }
+    setNotifOpen(false);
+    const targetQuery = item.candidate_name || item.job_title || '';
+    const href = targetQuery
+      ? `/dashboard/business/candidates?q=${encodeURIComponent(targetQuery)}`
+      : '/dashboard/business/candidates';
+    router.push(href);
+  };
 
   const primaryNav = [
     { href: '/dashboard/business', label: t.nav.findTalent, icon: Search },
@@ -465,7 +573,6 @@ export default function BusinessDashboardLayout({ children }: { children: React.
         </aside>
 
         <div className="flex-1 flex flex-col min-w-0 bg-[#05020a]">
-          {/* Topo esquerdo com o logotipo da empresa + topo direito com idioma e notificações */}
           <header className="px-4 sm:px-6 py-4 flex items-center justify-between gap-2 sm:gap-4">
             <div className="flex items-center gap-2 sm:gap-3 min-w-0">
               <button
@@ -511,13 +618,81 @@ export default function BusinessDashboardLayout({ children }: { children: React.
                 </select>
               </div>
 
-              <button
-                type="button"
-                aria-label="Notifications"
-                className="p-2 rounded-xl text-gray-400 hover:text-white hover:bg-white/[0.04] transition shrink-0 cursor-pointer"
-              >
-                <Bell className="w-4 h-4" />
-              </button>
+              <div ref={notifRef} className="relative shrink-0">
+                <button
+                  type="button"
+                  aria-label={t.notificationsTitle}
+                  onClick={() => setNotifOpen((prev) => !prev)}
+                  className="relative p-2 rounded-xl text-gray-400 hover:text-white hover:bg-white/[0.04] transition cursor-pointer"
+                >
+                  <Bell className="w-4 h-4" />
+                  {unreadCount > 0 && (
+                    <span className="absolute -top-0.5 -right-0.5 min-w-[16px] h-4 px-1 rounded-full bg-purple-600 text-[10px] font-bold text-white flex items-center justify-center">
+                      {unreadCount > 9 ? '9+' : unreadCount}
+                    </span>
+                  )}
+                </button>
+
+                {notifOpen && (
+                  <div
+                    className={`fixed sm:absolute top-16 sm:top-full mt-2 ${
+                      isRtl ? 'left-4 sm:left-0' : 'right-4 sm:right-0'
+                    } w-[calc(100vw-2rem)] sm:w-80 rounded-2xl bg-[#0d0718] border border-purple-500/35 shadow-2xl z-50 overflow-hidden`}
+                  >
+                    <div className="px-4 py-3 border-b border-white/[0.08] flex items-center justify-between gap-2">
+                      <span className="text-xs font-bold text-white">{t.notificationsTitle}</span>
+                      {unreadCount > 0 && (
+                        <button
+                          type="button"
+                          onClick={markAllAsRead}
+                          className="inline-flex items-center gap-1 text-[11px] font-semibold text-purple-300 hover:text-white cursor-pointer"
+                        >
+                          <CheckCheck className="w-3.5 h-3.5" />
+                          <span>{t.markAllRead}</span>
+                        </button>
+                      )}
+                    </div>
+
+                    <div className="max-h-80 overflow-y-auto divide-y divide-white/[0.06]">
+                      {notifications.length === 0 ? (
+                        <p className="p-5 text-center text-xs text-gray-400">
+                          {t.notificationsEmpty}
+                        </p>
+                      ) : (
+                        notifications.map((item) => (
+                          <button
+                            key={item.id}
+                            type="button"
+                            onClick={() => handleNotificationClick(item)}
+                            className={`w-full text-start px-4 py-3 hover:bg-white/[0.04] transition flex items-start gap-2.5 cursor-pointer ${
+                              !item.is_read ? 'bg-purple-950/25' : ''
+                            }`}
+                          >
+                            <span
+                              className={`mt-1.5 w-2 h-2 rounded-full shrink-0 ${
+                                !item.is_read ? 'bg-purple-400' : 'bg-transparent'
+                              }`}
+                            />
+                            <div className="min-w-0 flex-1 space-y-0.5">
+                              <p className="text-xs font-bold text-white truncate">{item.title}</p>
+                              {item.message && (
+                                <p className="text-[11px] text-gray-300 line-clamp-2">
+                                  {item.message}
+                                </p>
+                              )}
+                              {item.created_at && (
+                                <p className="text-[10px] text-gray-500">
+                                  {item.created_at.slice(0, 16).replace('T', ' ')}
+                                </p>
+                              )}
+                            </div>
+                          </button>
+                        ))
+                      )}
+                    </div>
+                  </div>
+                )}
+              </div>
             </div>
           </header>
 
