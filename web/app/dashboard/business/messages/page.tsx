@@ -61,7 +61,6 @@ const B2B_CHAT_TEXTS: Record<string, any> = {
     newChatBtn: 'New Chat',
     newChatTitle: 'Start a Conversation with a Candidate',
     selectCandidatePlaceholder: 'Choose a candidate...',
-    subjectPlaceholder: 'Role / Topic (optional)...',
     startChatBtn: 'Open Chat',
     noContactsTitle: 'No candidate conversations yet',
     noContactsDesc: 'Click "New Chat" to message a candidate or wait for incoming messages.',
@@ -72,10 +71,6 @@ const B2B_CHAT_TEXTS: Record<string, any> = {
     candidateTag: 'Candidate',
     editedTag: 'Edited',
     typingIndicator: 'Drafting message...',
-    quickTemplatesLabel: 'Quick recruiter templates',
-    templateInterview: 'Interview invitation — let us know your availability this week.',
-    templatePortfolio: 'Please share your updated CV or portfolio link for our review.',
-    templateReceived: 'Thank you for your message. Our hiring team is reviewing your profile.',
     messagePlaceholder: 'Type a message to the candidate...',
     sendBtn: 'Send',
     sendingBtn: 'Sending...',
@@ -97,7 +92,6 @@ const B2B_CHAT_TEXTS: Record<string, any> = {
     newChatBtn: 'Nova Conversa',
     newChatTitle: 'Iniciar Conversa com um Candidato',
     selectCandidatePlaceholder: 'Seleciona um candidato...',
-    subjectPlaceholder: 'Vaga / Assunto (opcional)...',
     startChatBtn: 'Abrir Conversa',
     noContactsTitle: 'Ainda sem conversas com candidatos',
     noContactsDesc: 'Clica em "Nova Conversa" para falar com um candidato ou aguarda novas mensagens.',
@@ -108,10 +102,6 @@ const B2B_CHAT_TEXTS: Record<string, any> = {
     candidateTag: 'Candidato',
     editedTag: 'Editada',
     typingIndicator: 'A escrever mensagem...',
-    quickTemplatesLabel: 'Respostas rápidas de recrutamento',
-    templateInterview: 'Convite para entrevista — indica-nos a tua disponibilidade esta semana.',
-    templatePortfolio: 'Partilha por favor o teu CV atualizado ou link de portfólio para análise.',
-    templateReceived: 'Obrigado pela mensagem. A nossa equipa de recrutamento está a analisar o teu perfil.',
     messagePlaceholder: 'Escreve uma mensagem para o candidato...',
     sendBtn: 'Enviar',
     sendingBtn: 'A enviar...',
@@ -133,7 +123,6 @@ const B2B_CHAT_TEXTS: Record<string, any> = {
     newChatBtn: 'Nuevo Chat',
     newChatTitle: 'Iniciar Conversación con un Candidato',
     selectCandidatePlaceholder: 'Selecciona un candidato...',
-    subjectPlaceholder: 'Puesto / Asunto (opcional)...',
     startChatBtn: 'Abrir Chat',
     noContactsTitle: 'Aún no hay chats con candidatos',
     noContactsDesc: 'Haz clic en "Nuevo Chat" para escribir a un candidato o espera mensajes entrantes.',
@@ -144,10 +133,6 @@ const B2B_CHAT_TEXTS: Record<string, any> = {
     candidateTag: 'Candidato',
     editedTag: 'Editado',
     typingIndicator: 'Redactando mensaje...',
-    quickTemplatesLabel: 'Plantillas rápidas de reclutamiento',
-    templateInterview: 'Invitación a entrevista: indícanos tu disponibilidad esta semana.',
-    templatePortfolio: 'Por favor comparte tu CV actualizado o enlace de portafolio para revisión.',
-    templateReceived: 'Gracias por tu mensaje. Nuestro equipo de selección está revisando tu perfil.',
     messagePlaceholder: 'Escribe un mensaje para el candidato...',
     sendBtn: 'Enviar',
     sendingBtn: 'Enviando...',
@@ -169,7 +154,6 @@ const B2B_CHAT_TEXTS: Record<string, any> = {
     newChatBtn: 'Nouveau Chat',
     newChatTitle: 'Démarrer une Conversation avec un Candidat',
     selectCandidatePlaceholder: 'Choisir un candidat...',
-    subjectPlaceholder: 'Poste / Sujet (optionnel)...',
     startChatBtn: 'Ouvrir le Chat',
     noContactsTitle: 'Aucune conversation avec un candidat',
     noContactsDesc: 'Cliquez sur "Nouveau Chat" pour contacter un candidat ou attendre un message.',
@@ -180,10 +164,6 @@ const B2B_CHAT_TEXTS: Record<string, any> = {
     candidateTag: 'Candidat',
     editedTag: 'Modifié',
     typingIndicator: 'Rédaction en cours...',
-    quickTemplatesLabel: 'Modèles rapides de recrutement',
-    templateInterview: 'Invitation à un entretien : indiquez-nous vos disponibilités cette semaine.',
-    templatePortfolio: 'Merci de partager votre CV à jour ou lien de portfolio pour étude.',
-    templateReceived: 'Merci pour votre message. Notre équipe recrutement étudie votre profil.',
     messagePlaceholder: 'Écrivez un message au candidat...',
     sendBtn: 'Envoyer',
     sendingBtn: 'Envoi...',
@@ -205,7 +185,6 @@ const B2B_CHAT_TEXTS: Record<string, any> = {
     newChatBtn: 'Neuer Chat',
     newChatTitle: 'Unterhaltung mit einem Kandidaten starten',
     selectCandidatePlaceholder: 'Kandidaten auswählen...',
-    subjectPlaceholder: 'Position / Thema (optional)...',
     startChatBtn: 'Chat Öffnen',
     noContactsTitle: 'Noch keine Kandidaten-Chats',
     noContactsDesc: 'Klicken Sie auf "Neuer Chat", um einen Kandidaten anzuschreiben.',
@@ -216,10 +195,6 @@ const B2B_CHAT_TEXTS: Record<string, any> = {
     candidateTag: 'Kandidat',
     editedTag: 'Bearbeitet',
     typingIndicator: 'Nachricht wird verfasst...',
-    quickTemplatesLabel: 'Schnellvorlagen für Recruiting',
-    templateInterview: 'Einladung zum Interview – nennen Sie uns gerne Ihre Verfügbarkeit diese Woche.',
-    templatePortfolio: 'Bitte teilen Sie Ihren aktuellen Lebenslauf oder Portfolio-Link zur Prüfung.',
-    templateReceived: 'Vielen Dank für Ihre Nachricht. Unser Recruiting-Team prüft Ihr Profil.',
     messagePlaceholder: 'Nachricht an den Kandidaten schreiben...',
     sendBtn: 'Senden',
     sendingBtn: 'Wird gesendet...',
@@ -241,7 +216,6 @@ const B2B_CHAT_TEXTS: Record<string, any> = {
     newChatBtn: 'محادثة جديدة',
     newChatTitle: 'بدء محادثة مع مرشح',
     selectCandidatePlaceholder: 'اختر مرشحاً...',
-    subjectPlaceholder: 'الوظيفة / الموضوع (اختياري)...',
     startChatBtn: 'فتح المحادثة',
     noContactsTitle: 'لا توجد محادثات مع مرشحين بعد',
     noContactsDesc: 'اضغط على "محادثة جديدة" لمراسلة مرشح أو انتظر الرسائل الواردة.',
@@ -252,10 +226,6 @@ const B2B_CHAT_TEXTS: Record<string, any> = {
     candidateTag: 'مرشح',
     editedTag: 'معدّلة',
     typingIndicator: 'جاري كتابة الرسالة...',
-    quickTemplatesLabel: 'قوالب سريعة للتوظيف',
-    templateInterview: 'دعوة لمقابلة عمل — يرجى تزويدنا بأوقات توفرك هذا الأسبوع.',
-    templatePortfolio: 'يرجى مشاركة سيرتك الذاتية المحدثة أو رابط أعمالك للمراجعة.',
-    templateReceived: 'شكراً لرسالتك. يقوم فريق التوظيف بمراجعة ملفك الشخصي حالياً.',
     messagePlaceholder: 'اكتب رسالة للمرشح...',
     sendBtn: 'إرسال',
     sendingBtn: 'جاري الإرسال...',
@@ -287,13 +257,19 @@ function formatTimeShort(iso?: string | null): string {
   return d.toLocaleDateString([], { month: 'short', day: 'numeric' });
 }
 
+function isGenericCandidateLabel(name?: string | null): boolean {
+  if (!name) return true;
+  const clean = name.trim().toLowerCase();
+  return !clean || clean === 'candidate' || clean === 'candidato' || clean === 'مرشح' || clean === 'kandidat' || clean === 'candidat';
+}
+
 export default function BusinessMessagesPage() {
   const { lang, companyName, refreshUnreadMessages } = useBusinessDashboardLang();
   const txt = B2B_CHAT_TEXTS[lang] || B2B_CHAT_TEXTS['en'];
   const isRtl = lang === 'ar';
 
   const [currentUserId, setCurrentUserId] = useState<string | null>(null);
-  const [recruiterLabel, setRecruiterLabel] = useState<string>('Recruiter');
+  const [recruiterLabel, setRecruiterLabel] = useState<string>('');
   const [allMessages, setAllMessages] = useState<MessageRow[]>([]);
   const [directoryCandidates, setDirectoryCandidates] = useState<
     { userId: string; name: string; roleTitle: string; avatarUrl: string | null }[]
@@ -301,14 +277,12 @@ export default function BusinessMessagesPage() {
   const [selectedCandidateId, setSelectedCandidateId] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
   const [draftText, setDraftText] = useState('');
-  const [subjectText, setSubjectText] = useState('');
   const [sending, setSending] = useState(false);
   const [loading, setLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   const [newChatOpen, setNewChatOpen] = useState(false);
   const [newChatCandidateId, setNewChatCandidateId] = useState('');
-  const [newChatSubject, setNewChatSubject] = useState('');
 
   const [selectedMsgId, setSelectedMsgId] = useState<string | null>(null);
   const [contextMenu, setContextMenu] = useState<ContextMenuState | null>(null);
@@ -325,10 +299,10 @@ export default function BusinessMessagesPage() {
   }, []);
 
   useEffect(() => {
-    if (companyName) {
-      setRecruiterLabel(`${companyName} (${txt.recruiterTag})`);
+    if (companyName && companyName.toLowerCase() !== 'company') {
+      setRecruiterLabel(companyName);
     }
-  }, [companyName, txt.recruiterTag]);
+  }, [companyName]);
 
   const loadChatWorkspace = useCallback(async () => {
     if (!supabase) return;
@@ -338,72 +312,123 @@ export default function BusinessMessagesPage() {
       const uid = authData?.user?.id || null;
       setCurrentUserId(uid);
 
+      const [msgsRes, apiDirRes, profilesRes, appsRes] = await Promise.all([
+        supabase
+          .from('candidate_messages')
+          .select('*')
+          .order('created_at', { ascending: true }),
+        fetch('/api/chat/participants')
+          .then((r) => (r.ok ? r.json() : null))
+          .catch(() => null),
+        supabase
+          .from('individual_profiles')
+          .select('*')
+          .limit(300),
+        supabase
+          .from('job_applications')
+          .select('*')
+          .order('created_at', { ascending: false })
+          .limit(300)
+      ]);
+
+      const apiCompany =
+        uid && Array.isArray(apiDirRes?.companies)
+          ? apiDirRes.companies.find((c: any) => c.userId === uid)
+          : null;
+
       const resolvedRecruiter =
-        companyName ||
+        (companyName && companyName.toLowerCase() !== 'company' ? companyName : '') ||
+        (apiCompany?.name && apiCompany.name.toLowerCase() !== 'company' ? apiCompany.name : '') ||
+        authData?.user?.user_metadata?.company_name ||
         authData?.user?.user_metadata?.full_name ||
         authData?.user?.email?.split('@')[0] ||
         txt.recruiterTag;
       setRecruiterLabel(resolvedRecruiter);
 
-      const [msgsRes, profilesRes, appsRes] = await Promise.all([
-        supabase
-          .from('candidate_messages')
-          .select('*')
-          .order('created_at', { ascending: true }),
-        supabase
-          .from('individual_profiles')
-          .select('user_id, full_name, headline, target_role, avatar_url')
-          .limit(200),
-        supabase
-          .from('job_applications')
-          .select('candidate_id, job_title')
-          .order('created_at', { ascending: false })
-          .limit(200)
-      ]);
+      const dirMap = new Map<
+        string,
+        { userId: string; name: string; roleTitle: string; avatarUrl: string | null }
+      >();
 
-      const roleByCandidate = new Map<string, string>();
-      if (Array.isArray(appsRes.data)) {
-        for (const a of appsRes.data as any[]) {
-          if (a.candidate_id && a.job_title && !roleByCandidate.has(String(a.candidate_id))) {
-            roleByCandidate.set(String(a.candidate_id), String(a.job_title));
-          }
+      if (Array.isArray(apiDirRes?.candidates)) {
+        for (const c of apiDirRes.candidates) {
+          if (!c?.userId) continue;
+          dirMap.set(String(c.userId), {
+            userId: String(c.userId),
+            name: String(c.name || '').trim(),
+            roleTitle: String(c.roleTitle || '').trim(),
+            avatarUrl: c.avatarUrl || null
+          });
         }
       }
 
-      const dirList: { userId: string; name: string; roleTitle: string; avatarUrl: string | null }[] = [];
+      if (Array.isArray(appsRes.data)) {
+        for (const a of appsRes.data as any[]) {
+          const cid = String(a.candidate_id || a.user_id || '');
+          if (!cid) continue;
+          const prev = dirMap.get(cid);
+          const appName = String(a.candidate_name || a.full_name || a.name || '').trim();
+          const appAvatar = a.avatar_url || a.photo_url || null;
+          dirMap.set(cid, {
+            userId: cid,
+            name: (!isGenericCandidateLabel(prev?.name) ? prev?.name : appName) || '',
+            roleTitle: prev?.roleTitle || String(a.job_title || '').trim(),
+            avatarUrl: prev?.avatarUrl || appAvatar
+          });
+        }
+      }
+
       if (Array.isArray(profilesRes.data)) {
         for (const p of profilesRes.data as any[]) {
           const cid = String(p.user_id || p.id || '');
           if (!cid) continue;
-          const rTitle =
-            roleByCandidate.get(cid) ||
-            p.target_role ||
-            p.headline ||
-            txt.candidateTag;
-          dirList.push({
+          const prev = dirMap.get(cid);
+          const profName = String(
+            p.full_name || [p.first_name, p.last_name].filter(Boolean).join(' ') || p.name || ''
+          ).trim();
+          const profAvatar = p.avatar_url || p.photo_url || p.profile_photo_url || null;
+          dirMap.set(cid, {
             userId: cid,
-            name: p.full_name || txt.candidateTag,
-            roleTitle: rTitle,
-            avatarUrl: p.avatar_url || null
+            name: (!isGenericCandidateLabel(profName) ? profName : prev?.name) || '',
+            roleTitle:
+              prev?.roleTitle || String(p.target_role || p.headline || '').trim(),
+            avatarUrl: profAvatar || prev?.avatarUrl || null
           });
         }
       }
+
+      const dirList = Array.from(dirMap.values()).map((item) => ({
+        ...item,
+        name: !isGenericCandidateLabel(item.name) ? item.name : txt.candidateTag,
+        roleTitle: item.roleTitle || txt.candidateTag
+      }));
       setDirectoryCandidates(dirList);
 
       if (Array.isArray(msgsRes.data)) {
-        const mapped: MessageRow[] = msgsRes.data.map((m: any) => ({
-          id: String(m.id),
-          candidate_user_id: String(m.candidate_user_id),
-          sender_user_id: String(m.sender_user_id),
-          sender_role: m.sender_role === 'candidate' ? 'candidate' : 'recruiter',
-          sender_name:
-            m.sender_name ||
-            (m.sender_role === 'candidate' ? txt.candidateTag : resolvedRecruiter),
-          subject: m.subject || null,
-          message_text: m.message_text || '',
-          is_read: Boolean(m.is_read),
-          created_at: m.created_at || new Date().toISOString()
-        }));
+        const mapped: MessageRow[] = msgsRes.data.map((m: any) => {
+          const cid = String(m.candidate_user_id);
+          const dirCandidate = dirMap.get(cid);
+          const msgSenderName = String(m.sender_name || '').trim();
+          const resolvedCandidateName =
+            (!isGenericCandidateLabel(dirCandidate?.name) ? dirCandidate?.name : '') ||
+            (!isGenericCandidateLabel(msgSenderName) ? msgSenderName : '') ||
+            txt.candidateTag;
+
+          return {
+            id: String(m.id),
+            candidate_user_id: cid,
+            sender_user_id: String(m.sender_user_id),
+            sender_role: m.sender_role === 'candidate' ? 'candidate' : 'recruiter',
+            sender_name:
+              m.sender_role === 'candidate'
+                ? resolvedCandidateName
+                : msgSenderName || resolvedRecruiter,
+            subject: m.subject || null,
+            message_text: m.message_text || '',
+            is_read: Boolean(m.is_read),
+            created_at: m.created_at || new Date().toISOString()
+          };
+        });
         setAllMessages(mapped);
 
         if (!selectedCandidateId && mapped.length > 0) {
@@ -489,8 +514,11 @@ export default function BusinessMessagesPage() {
       const prev = grouped.get(cid);
 
       const candidateName =
-        dirInfo?.name ||
-        (m.sender_role === 'candidate' && m.sender_name ? m.sender_name : txt.candidateTag);
+        (!isGenericCandidateLabel(dirInfo?.name) ? dirInfo?.name : '') ||
+        (m.sender_role === 'candidate' && !isGenericCandidateLabel(m.sender_name)
+          ? m.sender_name
+          : '') ||
+        txt.candidateTag;
 
       const unreadIncrement = m.sender_role === 'candidate' && !m.is_read ? 1 : 0;
 
@@ -498,7 +526,7 @@ export default function BusinessMessagesPage() {
         grouped.set(cid, {
           userId: cid,
           name: candidateName,
-          roleTitle: m.subject || dirInfo?.roleTitle || txt.candidateTag,
+          roleTitle: dirInfo?.roleTitle || m.subject || txt.candidateTag,
           avatarUrl: dirInfo?.avatarUrl || null,
           lastMessage: m.message_text,
           lastTime: formatTimeShort(m.created_at),
@@ -510,10 +538,10 @@ export default function BusinessMessagesPage() {
           prev.lastMessage = m.message_text;
           prev.lastTime = formatTimeShort(m.created_at);
           prev.lastTimestamp = ts;
-          if (m.subject) prev.roleTitle = m.subject;
         }
-        if (dirInfo?.name) prev.name = dirInfo.name;
+        if (!isGenericCandidateLabel(candidateName)) prev.name = candidateName;
         if (dirInfo?.avatarUrl) prev.avatarUrl = dirInfo.avatarUrl;
+        if (dirInfo?.roleTitle) prev.roleTitle = dirInfo.roleTitle;
         prev.unreadCount += unreadIncrement;
       }
     }
@@ -522,8 +550,8 @@ export default function BusinessMessagesPage() {
       const dirInfo = dirMap.get(selectedCandidateId);
       grouped.set(selectedCandidateId, {
         userId: selectedCandidateId,
-        name: dirInfo?.name || txt.candidateTag,
-        roleTitle: newChatSubject.trim() || dirInfo?.roleTitle || txt.candidateTag,
+        name: (!isGenericCandidateLabel(dirInfo?.name) ? dirInfo?.name : '') || txt.candidateTag,
+        roleTitle: dirInfo?.roleTitle || txt.candidateTag,
         avatarUrl: dirInfo?.avatarUrl || null,
         lastMessage: '',
         lastTime: '',
@@ -555,12 +583,8 @@ export default function BusinessMessagesPage() {
     e.preventDefault();
     if (!newChatCandidateId) return;
     setSelectedCandidateId(newChatCandidateId);
-    if (newChatSubject.trim()) {
-      setSubjectText(newChatSubject.trim());
-    }
     setNewChatOpen(false);
     setNewChatCandidateId('');
-    setNewChatSubject('');
     setErrorMsg(null);
   };
 
@@ -571,7 +595,10 @@ export default function BusinessMessagesPage() {
     setSending(true);
     setErrorMsg(null);
     const cleanText = draftText.trim();
-    const cleanSubject = subjectText.trim() || null;
+    const senderCompanyName =
+      (companyName && companyName.toLowerCase() !== 'company' ? companyName : '') ||
+      recruiterLabel ||
+      txt.recruiterTag;
 
     try {
       const { data, error } = await supabase
@@ -580,8 +607,8 @@ export default function BusinessMessagesPage() {
           candidate_user_id: selectedCandidateId,
           sender_user_id: currentUserId,
           sender_role: 'recruiter',
-          sender_name: recruiterLabel,
-          subject: cleanSubject,
+          sender_name: senderCompanyName,
+          subject: null,
           message_text: cleanText,
           is_read: false
         })
@@ -598,8 +625,8 @@ export default function BusinessMessagesPage() {
             candidate_user_id: String(data.candidate_user_id),
             sender_user_id: String(data.sender_user_id),
             sender_role: 'recruiter',
-            sender_name: data.sender_name || recruiterLabel,
-            subject: data.subject || cleanSubject,
+            sender_name: data.sender_name || senderCompanyName,
+            subject: data.subject || null,
             message_text: data.message_text || cleanText,
             is_read: Boolean(data.is_read),
             created_at: data.created_at || new Date().toISOString()
@@ -609,7 +636,7 @@ export default function BusinessMessagesPage() {
 
       await supabase.from('notifications').insert({
         user_id: selectedCandidateId,
-        title: cleanSubject ? `${recruiterLabel} • ${cleanSubject}` : recruiterLabel,
+        title: senderCompanyName,
         message: cleanText,
         type: 'message',
         is_read: false
@@ -739,9 +766,8 @@ export default function BusinessMessagesPage() {
         </div>
       )}
 
-      {/* Janela principal dividida: lista de candidatos à esquerda + campo de chat amplo à direita */}
       <div className="rounded-3xl bg-gradient-to-br from-[#140a24]/85 via-[#0d0718]/80 to-[#080410]/90 backdrop-blur-xl border border-purple-400/20 shadow-2xl overflow-hidden grid grid-cols-1 lg:grid-cols-12 min-h-[580px] flex-1">
-        {/* Coluna esquerda: Candidatos */}
+        {/* Coluna esquerda: Candidatos com foto e nome real */}
         <aside className="lg:col-span-4 border-b lg:border-b-0 lg:border-e border-purple-400/15 bg-white/[0.02] flex flex-col min-w-0">
           <div className="p-4 border-b border-purple-400/15 space-y-3">
             <div className="flex items-center justify-between">
@@ -821,11 +847,10 @@ export default function BusinessMessagesPage() {
           </div>
         </aside>
 
-        {/* Área direita: Campo de mensagem e histórico */}
+        {/* Área direita: Conversa e envio direto */}
         <section className="lg:col-span-8 flex flex-col bg-white/[0.015] min-w-0">
           {activeContact ? (
             <>
-              {/* Cabeçalho do candidato */}
               <div className="px-5 py-3.5 border-b border-purple-400/15 bg-white/[0.03] flex items-center justify-between gap-3 flex-wrap">
                 <div className="flex items-center gap-3 min-w-0">
                   {activeContact.avatarUrl ? (
@@ -854,8 +879,7 @@ export default function BusinessMessagesPage() {
                 </Link>
               </div>
 
-              {/* Mensagens */}
-              <div className="flex-1 p-5 overflow-y-auto space-y-3.5 max-h-[370px] lg:max-h-[410px]">
+              <div className="flex-1 p-5 overflow-y-auto space-y-3.5 max-h-[410px] lg:max-h-[450px]">
                 {threadMessages.map((m) => {
                   const isRecruiter = m.sender_role === 'recruiter';
                   const modifiable = canModify(m);
@@ -882,13 +906,10 @@ export default function BusinessMessagesPage() {
                       >
                         <div className="flex items-center justify-between gap-3 mb-1">
                           <span className="text-[10px] font-bold uppercase tracking-wider text-purple-200">
-                            {isRecruiter ? txt.recruiterTag : activeContact.name}
+                            {isRecruiter
+                              ? recruiterLabel || txt.recruiterTag
+                              : activeContact.name}
                           </span>
-                          {m.subject && (
-                            <span className="text-[10px] text-purple-200/80 truncate">
-                              {m.subject}
-                            </span>
-                          )}
                         </div>
 
                         {isEditing ? (
@@ -970,52 +991,17 @@ export default function BusinessMessagesPage() {
                 <div ref={threadEndRef} />
               </div>
 
-              {/* Modelos rápidos e campo de envio */}
-              <div className="p-4 border-t border-purple-400/15 bg-white/[0.025] space-y-2.5">
-                <div className="flex items-center justify-between gap-2 flex-wrap">
-                  <div className="flex items-center gap-1.5 flex-wrap">
-                    <span className="text-[10px] font-semibold text-gray-400">
-                      {txt.quickTemplatesLabel}:
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() => setDraftText(txt.templateInterview)}
-                      className="px-2.5 py-1 rounded-lg bg-purple-950/60 hover:bg-purple-900/60 border border-purple-500/25 text-[10px] text-purple-200 transition cursor-pointer"
-                    >
-                      {txt.scheduleInterviewBtn}
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setDraftText(txt.templatePortfolio)}
-                      className="px-2.5 py-1 rounded-lg bg-white/[0.05] hover:bg-white/[0.1] border border-white/10 text-[10px] text-gray-200 transition cursor-pointer"
-                    >
-                      CV / Portfolio
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setDraftText(txt.templateReceived)}
-                      className="px-2.5 py-1 rounded-lg bg-white/[0.05] hover:bg-white/[0.1] border border-white/10 text-[10px] text-gray-200 transition cursor-pointer"
-                    >
-                      {txt.sendBtn}
-                    </button>
-                  </div>
-
-                  {draftText.trim().length > 0 && (
+              <div className="p-4 border-t border-purple-400/15 bg-white/[0.025] space-y-2">
+                {draftText.trim().length > 0 && (
+                  <div className="flex justify-end">
                     <span className="text-[10px] text-purple-300 inline-flex items-center gap-1">
                       <Clock className="w-3 h-3" />
                       {txt.typingIndicator}
                     </span>
-                  )}
-                </div>
+                  </div>
+                )}
 
                 <form onSubmit={handleSendMessage} className="flex flex-col sm:flex-row gap-2.5">
-                  <input
-                    type="text"
-                    value={subjectText}
-                    onChange={(e) => setSubjectText(e.target.value)}
-                    placeholder={txt.subjectPlaceholder}
-                    className="sm:w-44 bg-black/35 border border-purple-400/20 rounded-xl px-3 py-2.5 text-xs text-white placeholder-gray-500 focus:outline-none focus:border-purple-400/60"
-                  />
                   <input
                     type="text"
                     value={draftText}
@@ -1044,7 +1030,7 @@ export default function BusinessMessagesPage() {
         </section>
       </div>
 
-      {/* Modal para iniciar nova conversa com candidato */}
+      {/* Modal Nova Conversa */}
       {newChatOpen && (
         <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
           <form
@@ -1083,17 +1069,6 @@ export default function BusinessMessagesPage() {
               </select>
             </div>
 
-            <div className="space-y-1.5">
-              <label className="text-gray-300 font-semibold block">{txt.subjectPlaceholder}</label>
-              <input
-                type="text"
-                value={newChatSubject}
-                onChange={(e) => setNewChatSubject(e.target.value)}
-                placeholder={txt.subjectPlaceholder}
-                className="w-full bg-black/45 border border-purple-500/25 rounded-xl px-3.5 py-2.5 text-xs text-white placeholder-gray-500 focus:outline-none focus:border-purple-400"
-              />
-            </div>
-
             <div className="flex justify-end gap-2 pt-2">
               <button
                 type="button"
@@ -1113,7 +1088,6 @@ export default function BusinessMessagesPage() {
         </div>
       )}
 
-      {/* Menu de contexto */}
       {contextMenu && activeContextMessage && (
         <div
           onClick={(e) => e.stopPropagation()}

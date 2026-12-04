@@ -19,10 +19,18 @@ import {
 import { useDashboardLang } from '../layout';
 import { supabase } from '@/lib/supabase/client';
 
+interface CompanyProfileDirectoryItem {
+  userId: string;
+  companyId: string;
+  name: string;
+  logoUrl: string | null;
+}
+
 interface RecruiterThread {
   threadId: string;
   senderUserId: string;
   recruiterName: string;
+  companyLogoUrl: string | null;
   subjectLabel: string;
   lastMessage: string;
   lastTime: string;
@@ -53,21 +61,17 @@ const CAND_MSG_TEXTS: Record<string, any> = {
   en: {
     title: 'Messages',
     subtitle: 'Direct chat with recruiters and companies in real time.',
-    searchPlaceholder: 'Search recruiter or topic...',
+    searchPlaceholder: 'Search company or topic...',
     refreshBtn: 'Refresh',
-    emptyThreadsTitle: 'No recruiter messages yet',
-    emptyThreadsDesc: 'When a recruiter or company messages you, the conversation will appear here.',
+    emptyThreadsTitle: 'No company messages yet',
+    emptyThreadsDesc: 'When a company or recruiter messages you, the conversation will appear here.',
     selectThreadTitle: 'Select a conversation',
-    selectThreadDesc: 'Choose a recruiter on the left panel to read messages and reply.',
+    selectThreadDesc: 'Choose a company on the left panel to read messages and reply.',
     recruiterBadge: 'Recruiter',
     youBadge: 'You',
     editedBadge: 'Edited',
     typingIndicator: 'Drafting reply...',
-    quickRepliesLabel: 'Quick replies',
-    quickAvailable: 'Thank you! I am available for an interview this week.',
-    quickThanks: 'Thanks for reaching out. I have reviewed the details and would love to proceed.',
-    quickQuestions: 'Thank you for the message. Could you share more details about the role?',
-    replyPlaceholder: 'Write a reply to the recruiter...',
+    replyPlaceholder: 'Write a reply to the company...',
     sendBtn: 'Send',
     sendingBtn: 'Sending...',
     editOption: 'Edit Message',
@@ -83,21 +87,17 @@ const CAND_MSG_TEXTS: Record<string, any> = {
   pt: {
     title: 'Mensagens',
     subtitle: 'Conversa direta com recrutadores e empresas em tempo real.',
-    searchPlaceholder: 'Pesquisar recrutador ou assunto...',
+    searchPlaceholder: 'Pesquisar empresa ou assunto...',
     refreshBtn: 'Atualizar',
-    emptyThreadsTitle: 'Ainda sem mensagens de recrutadores',
-    emptyThreadsDesc: 'Quando um recrutador ou empresa enviar mensagem, a conversa aparecerá aqui.',
+    emptyThreadsTitle: 'Ainda sem mensagens de empresas',
+    emptyThreadsDesc: 'Quando uma empresa ou recrutador enviar mensagem, a conversa aparecerá aqui.',
     selectThreadTitle: 'Seleciona uma conversa',
-    selectThreadDesc: 'Escolhe um recrutador na coluna esquerda para ler e responder.',
+    selectThreadDesc: 'Escolhe uma empresa na coluna esquerda para ler e responder.',
     recruiterBadge: 'Recrutador',
     youBadge: 'Tu',
     editedBadge: 'Editada',
     typingIndicator: 'A escrever resposta...',
-    quickRepliesLabel: 'Respostas rápidas',
-    quickAvailable: 'Obrigado! Tenho disponibilidade para entrevista esta semana.',
-    quickThanks: 'Obrigado pelo contacto. Analisei os detalhes e gostaria de avançar.',
-    quickQuestions: 'Obrigado pela mensagem. Podem partilhar mais detalhes sobre a vaga?',
-    replyPlaceholder: 'Escreve uma resposta para o recrutador...',
+    replyPlaceholder: 'Escreve uma resposta para a empresa...',
     sendBtn: 'Enviar',
     sendingBtn: 'A enviar...',
     editOption: 'Editar Mensagem',
@@ -113,21 +113,17 @@ const CAND_MSG_TEXTS: Record<string, any> = {
   es: {
     title: 'Mensajes',
     subtitle: 'Chat directo con reclutadores y empresas en tiempo real.',
-    searchPlaceholder: 'Buscar reclutador o tema...',
+    searchPlaceholder: 'Buscar empresa o tema...',
     refreshBtn: 'Actualizar',
-    emptyThreadsTitle: 'Aún no hay mensajes de reclutadores',
-    emptyThreadsDesc: 'Cuando un reclutador o empresa te escriba, verás la conversación aquí.',
+    emptyThreadsTitle: 'Aún no hay mensajes de empresas',
+    emptyThreadsDesc: 'Cuando una empresa o reclutador te escriba, verás la conversación aquí.',
     selectThreadTitle: 'Selecciona una conversación',
-    selectThreadDesc: 'Elige un reclutador a la izquierda para leer y responder.',
+    selectThreadDesc: 'Elige una empresa a la izquierda para leer y responder.',
     recruiterBadge: 'Reclutador',
     youBadge: 'Tú',
     editedBadge: 'Editado',
     typingIndicator: 'Escribiendo respuesta...',
-    quickRepliesLabel: 'Respuestas rápidas',
-    quickAvailable: '¡Gracias! Tengo disponibilidad para entrevista esta semana.',
-    quickThanks: 'Gracias por escribir. Revisé los detalles y me gustaría avanzar.',
-    quickQuestions: 'Gracias por el mensaje. ¿Podrían compartir más detalles del puesto?',
-    replyPlaceholder: 'Escribe una respuesta para el reclutador...',
+    replyPlaceholder: 'Escribe una respuesta para la empresa...',
     sendBtn: 'Enviar',
     sendingBtn: 'Enviando...',
     editOption: 'Editar Mensaje',
@@ -143,21 +139,17 @@ const CAND_MSG_TEXTS: Record<string, any> = {
   fr: {
     title: 'Messages',
     subtitle: 'Messagerie directe avec les recruteurs et entreprises en temps réel.',
-    searchPlaceholder: 'Rechercher recruteur ou sujet...',
+    searchPlaceholder: 'Rechercher entreprise ou sujet...',
     refreshBtn: 'Actualiser',
-    emptyThreadsTitle: 'Aucun message de recruteur pour le moment',
-    emptyThreadsDesc: 'Lorsqu’un recruteur vous écrit, la conversation s’affichera ici.',
+    emptyThreadsTitle: 'Aucun message d’entreprise pour le moment',
+    emptyThreadsDesc: 'Lorsqu’une entreprise vous écrit, la conversation s’affichera ici.',
     selectThreadTitle: 'Sélectionnez une conversation',
-    selectThreadDesc: 'Choisissez un recruteur à gauche pour lire et répondre.',
+    selectThreadDesc: 'Choisissez une entreprise à gauche pour lire et répondre.',
     recruiterBadge: 'Recruteur',
     youBadge: 'Vous',
     editedBadge: 'Modifié',
     typingIndicator: 'Rédaction en cours...',
-    quickRepliesLabel: 'Réponses rapides',
-    quickAvailable: 'Merci ! Je suis disponible pour un entretien cette semaine.',
-    quickThanks: 'Merci pour votre message. J’ai bien pris connaissance des détails et souhaite avancer.',
-    quickQuestions: 'Merci pour ce message. Pourriez-vous partager plus de détails sur le poste ?',
-    replyPlaceholder: 'Écrivez une réponse au recruteur...',
+    replyPlaceholder: 'Écrivez une réponse à l’entreprise...',
     sendBtn: 'Envoyer',
     sendingBtn: 'Envoi...',
     editOption: 'Modifier le Message',
@@ -173,21 +165,17 @@ const CAND_MSG_TEXTS: Record<string, any> = {
   de: {
     title: 'Nachrichten',
     subtitle: 'Direkter Chat mit Recruitern und Unternehmen in Echtzeit.',
-    searchPlaceholder: 'Recruiter oder Thema suchen...',
+    searchPlaceholder: 'Unternehmen oder Thema suchen...',
     refreshBtn: 'Aktualisieren',
-    emptyThreadsTitle: 'Noch keine Nachrichten von Recruitern',
-    emptyThreadsDesc: 'Sobald ein Recruiter schreibt, erscheint die Unterhaltung hier.',
+    emptyThreadsTitle: 'Noch keine Nachrichten von Unternehmen',
+    emptyThreadsDesc: 'Sobald ein Unternehmen schreibt, erscheint die Unterhaltung hier.',
     selectThreadTitle: 'Unterhaltung auswählen',
-    selectThreadDesc: 'Wählen Sie links einen Recruiter aus, um Nachrichten zu lesen und zu antworten.',
+    selectThreadDesc: 'Wählen Sie links ein Unternehmen aus, um Nachrichten zu lesen und zu antworten.',
     recruiterBadge: 'Recruiter',
     youBadge: 'Sie',
     editedBadge: 'Bearbeitet',
     typingIndicator: 'Antwort wird verfasst...',
-    quickRepliesLabel: 'Schnellantworten',
-    quickAvailable: 'Vielen Dank! Ich habe diese Woche Zeit für ein Interview.',
-    quickThanks: 'Danke für die Nachricht. Ich habe die Details geprüft und möchte gerne fortfahren.',
-    quickQuestions: 'Danke für die Nachricht. Könnten Sie mehr Details zur Position teilen?',
-    replyPlaceholder: 'Antwort an den Recruiter schreiben...',
+    replyPlaceholder: 'Antwort an das Unternehmen schreiben...',
     sendBtn: 'Senden',
     sendingBtn: 'Wird gesendet...',
     editOption: 'Nachricht bearbeiten',
@@ -203,21 +191,17 @@ const CAND_MSG_TEXTS: Record<string, any> = {
   ar: {
     title: 'الرسائل',
     subtitle: 'محادثة مباشرة مع مسؤولي التوظيف والشركات في الوقت الفعلي.',
-    searchPlaceholder: 'ابحث عن مسؤول توظيف أو موضوع...',
+    searchPlaceholder: 'ابحث عن شركة أو موضوع...',
     refreshBtn: 'تحديث',
-    emptyThreadsTitle: 'لا توجد رسائل من مسؤولي التوظيف بعد',
-    emptyThreadsDesc: 'عندما يراسلك مسؤول توظيف ستظهر المحادثة هنا.',
+    emptyThreadsTitle: 'لا توجد رسائل من الشركات بعد',
+    emptyThreadsDesc: 'عندما تراسلك شركة أو مسؤول توظيف ستظهر المحادثة هنا.',
     selectThreadTitle: 'اختر محادثة',
-    selectThreadDesc: 'اختر مسؤول توظيف من القائمة اليسرى لقراءة الرسائل والرد.',
+    selectThreadDesc: 'اختر شركة من القائمة اليسرى لقراءة الرسائل والرد.',
     recruiterBadge: 'مسؤول توظيف',
     youBadge: 'أنت',
     editedBadge: 'معدّلة',
     typingIndicator: 'جاري كتابة الرد...',
-    quickRepliesLabel: 'ردود سريعة',
-    quickAvailable: 'شكراً لك! أنا متاح لإجراء مقابلة هذا الأسبوع.',
-    quickThanks: 'شكراً لتواصلك. اطلعت على التفاصيل وأرغب في المتابعة.',
-    quickQuestions: 'شكراً على الرسالة. هل يمكن مشاركة مزيد من التفاصيل حول الدور الوظيفي؟',
-    replyPlaceholder: 'اكتب رداً لمسؤول التوظيف...',
+    replyPlaceholder: 'اكتب رداً للشركة...',
     sendBtn: 'إرسال',
     sendingBtn: 'جاري الإرسال...',
     editOption: 'تعديل الرسالة',
@@ -254,6 +238,7 @@ export default function CandidateMessagesPage() {
 
   const [userId, setUserId] = useState<string | null>(null);
   const [candidateName, setCandidateName] = useState<string>('Candidate');
+  const [companyDirectory, setCompanyDirectory] = useState<CompanyProfileDirectoryItem[]>([]);
   const [messages, setMessages] = useState<CandidateChatMsg[]>([]);
   const [selectedThreadKey, setSelectedThreadKey] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
@@ -280,28 +265,101 @@ export default function CandidateMessagesPage() {
     async (uid: string, currentName?: string) => {
       setLoading(true);
       try {
-        const { data, error } = await supabase
-          .from('candidate_messages')
-          .select('*')
-          .eq('candidate_user_id', uid)
-          .order('created_at', { ascending: true });
+        const [{ data, error }, apiDirRes, bcpRes, compRes] = await Promise.all([
+          supabase
+            .from('candidate_messages')
+            .select('*')
+            .eq('candidate_user_id', uid)
+            .order('created_at', { ascending: true }),
+          fetch('/api/chat/participants')
+            .then((r) => (r.ok ? r.json() : null))
+            .catch(() => null),
+          supabase.from('business_company_profiles').select('*').limit(200),
+          supabase.from('companies').select('*').limit(200)
+        ]);
+
+        const compMap = new Map<string, CompanyProfileDirectoryItem>();
+
+        if (Array.isArray(apiDirRes?.companies)) {
+          for (const c of apiDirRes.companies) {
+            const key = String(c.userId || c.companyId || '');
+            if (!key) continue;
+            compMap.set(key, {
+              userId: String(c.userId || ''),
+              companyId: String(c.companyId || ''),
+              name: String(c.name || '').trim(),
+              logoUrl: c.logoUrl || null
+            });
+          }
+        }
+
+        if (Array.isArray(compRes.data)) {
+          for (const comp of compRes.data as any[]) {
+            const key = String(comp.owner_id || comp.user_id || comp.id || '');
+            if (!key) continue;
+            const prev = compMap.get(key);
+            compMap.set(key, {
+              userId: String(comp.owner_id || comp.user_id || prev?.userId || ''),
+              companyId: String(comp.id || prev?.companyId || ''),
+              name: String(comp.name || prev?.name || '').trim(),
+              logoUrl: comp.logo_url || prev?.logoUrl || null
+            });
+          }
+        }
+
+        if (Array.isArray(bcpRes.data)) {
+          for (const bcp of bcpRes.data as any[]) {
+            const key = String(bcp.user_id || bcp.company_id || '');
+            if (!key) continue;
+            const prev = compMap.get(key);
+            const pd = bcp.profile_data || {};
+            const pName = String(
+              pd.commercialName || pd.companyName || pd.officialName || prev?.name || ''
+            ).trim();
+            compMap.set(key, {
+              userId: String(bcp.user_id || prev?.userId || ''),
+              companyId: String(bcp.company_id || prev?.companyId || ''),
+              name: pName,
+              logoUrl: bcp.logo_url || prev?.logoUrl || null
+            });
+          }
+        }
+
+        const dirValues = Array.from(compMap.values());
+        setCompanyDirectory(dirValues);
 
         if (!error && Array.isArray(data)) {
-          const mapped: CandidateChatMsg[] = data.map((m: any) => ({
-            id: String(m.id),
-            candidate_user_id: String(m.candidate_user_id),
-            sender_user_id: String(m.sender_user_id),
-            sender_role: m.sender_role === 'recruiter' ? 'recruiter' : 'candidate',
-            sender_name:
-              m.sender_name ||
-              (m.sender_role === 'recruiter'
-                ? txt.recruiterBadge
-                : currentName || candidateName),
-            subject: m.subject || null,
-            message_text: m.message_text || '',
-            is_read: Boolean(m.is_read),
-            created_at: m.created_at || new Date().toISOString()
-          }));
+          const mapped: CandidateChatMsg[] = data.map((m: any) => {
+            const compInfo =
+              compMap.get(String(m.sender_user_id)) ||
+              dirValues.find(
+                (c) =>
+                  c.name &&
+                  m.sender_name &&
+                  c.name.toLowerCase() === String(m.sender_name).trim().toLowerCase()
+              );
+
+            const cleanSender = String(m.sender_name || '').trim();
+            const resolvedRecruiterName =
+              (compInfo?.name && compInfo.name.toLowerCase() !== 'company' ? compInfo.name : '') ||
+              (cleanSender && cleanSender.toLowerCase() !== 'company' ? cleanSender : '') ||
+              txt.recruiterBadge;
+
+            return {
+              id: String(m.id),
+              candidate_user_id: String(m.candidate_user_id),
+              sender_user_id: String(m.sender_user_id),
+              sender_role: m.sender_role === 'recruiter' ? 'recruiter' : 'candidate',
+              sender_name:
+                m.sender_role === 'recruiter'
+                  ? resolvedRecruiterName
+                  : cleanSender || currentName || candidateName,
+              subject: m.subject || null,
+              message_text: m.message_text || '',
+              is_read: Boolean(m.is_read),
+              created_at: m.created_at || new Date().toISOString()
+            };
+          });
           setMessages(mapped);
 
           if (!selectedThreadKey && mapped.length > 0) {
@@ -399,11 +457,26 @@ export default function CandidateMessagesPage() {
       const existing = grouped.get(key);
       const unreadInc = !m.is_read ? 1 : 0;
 
+      const compInfo =
+        companyDirectory.find((c) => c.userId && c.userId === m.sender_user_id) ||
+        companyDirectory.find(
+          (c) =>
+            c.name &&
+            m.sender_name &&
+            c.name.toLowerCase() === m.sender_name.trim().toLowerCase()
+        );
+
+      const resolvedName =
+        (compInfo?.name && compInfo.name.toLowerCase() !== 'company' ? compInfo.name : '') ||
+        m.sender_name ||
+        txt.recruiterBadge;
+
       if (!existing) {
         grouped.set(key, {
           threadId: key,
           senderUserId: m.sender_user_id,
-          recruiterName: m.sender_name || txt.recruiterBadge,
+          recruiterName: resolvedName,
+          companyLogoUrl: compInfo?.logoUrl || null,
           subjectLabel: m.subject || txt.recruiterBadge,
           lastMessage: m.message_text,
           lastTime: formatMsgTime(m.created_at),
@@ -417,6 +490,12 @@ export default function CandidateMessagesPage() {
           existing.lastTimestamp = ts;
           if (m.subject) existing.subjectLabel = m.subject;
         }
+        if (compInfo?.name && compInfo.name.toLowerCase() !== 'company') {
+          existing.recruiterName = compInfo.name;
+        }
+        if (compInfo?.logoUrl) {
+          existing.companyLogoUrl = compInfo.logoUrl;
+        }
         existing.unreadCount += unreadInc;
       }
     }
@@ -427,6 +506,7 @@ export default function CandidateMessagesPage() {
         threadId: 'default',
         senderUserId: '',
         recruiterName: txt.recruiterBadge,
+        companyLogoUrl: null,
         subjectLabel: last.subject || txt.recruiterBadge,
         lastMessage: last.message_text,
         lastTime: formatMsgTime(last.created_at),
@@ -645,9 +725,18 @@ export default function CandidateMessagesPage() {
                         : 'hover:bg-white/[0.04]'
                     }`}
                   >
-                    <div className="w-11 h-11 rounded-full bg-indigo-950/80 border border-indigo-400/35 flex items-center justify-center text-indigo-200 shrink-0">
-                      <Building2 className="w-5 h-5" />
-                    </div>
+                    {th.companyLogoUrl ? (
+                      <img
+                        src={th.companyLogoUrl}
+                        alt={th.recruiterName}
+                        className="w-11 h-11 rounded-full object-contain bg-white/5 p-1 border border-purple-400/40 shrink-0"
+                      />
+                    ) : (
+                      <div className="w-11 h-11 rounded-full bg-indigo-950/80 border border-indigo-400/35 flex items-center justify-center text-indigo-200 shrink-0">
+                        <Building2 className="w-5 h-5" />
+                      </div>
+                    )}
+
                     <div className="min-w-0 flex-1 space-y-0.5">
                       <div className="flex items-center justify-between gap-2">
                         <p className="text-xs font-bold text-white truncate">{th.recruiterName}</p>
@@ -676,9 +765,17 @@ export default function CandidateMessagesPage() {
           {activeThread ? (
             <>
               <div className="px-5 py-3.5 border-b border-purple-400/15 bg-white/[0.03] flex items-center gap-3">
-                <div className="w-10 h-10 rounded-full bg-indigo-950/80 border border-indigo-400/35 flex items-center justify-center text-indigo-200 shrink-0">
-                  <Building2 className="w-5 h-5" />
-                </div>
+                {activeThread.companyLogoUrl ? (
+                  <img
+                    src={activeThread.companyLogoUrl}
+                    alt={activeThread.recruiterName}
+                    className="w-10 h-10 rounded-full object-contain bg-white/5 p-1 border border-purple-400/40 shrink-0"
+                  />
+                ) : (
+                  <div className="w-10 h-10 rounded-full bg-indigo-950/80 border border-indigo-400/35 flex items-center justify-center text-indigo-200 shrink-0">
+                    <Building2 className="w-5 h-5" />
+                  </div>
+                )}
                 <div className="min-w-0">
                   <h3 className="text-sm font-bold text-white truncate">
                     {activeThread.recruiterName}
@@ -689,7 +786,7 @@ export default function CandidateMessagesPage() {
                 </div>
               </div>
 
-              <div className="flex-1 p-5 overflow-y-auto space-y-3.5 max-h-[360px] lg:max-h-[400px]">
+              <div className="flex-1 p-5 overflow-y-auto space-y-3.5 max-h-[390px] lg:max-h-[430px]">
                 {messages.map((m) => {
                   const isRecruiter = m.sender_role === 'recruiter';
                   const modifiable = canModify(m);
@@ -714,15 +811,22 @@ export default function CandidateMessagesPage() {
                             : 'bg-gradient-to-br from-purple-600/35 to-indigo-600/30 border-purple-400/35 text-white'
                         }`}
                       >
-                        <div className="flex items-center justify-between gap-2 mb-1">
-                          <span className="text-[10px] font-bold uppercase tracking-wider text-purple-200">
-                            {isRecruiter ? m.sender_name || txt.recruiterBadge : txt.youBadge}
+                        <div className="flex items-center gap-2 mb-1.5">
+                          {isRecruiter &&
+                            (activeThread.companyLogoUrl ? (
+                              <img
+                                src={activeThread.companyLogoUrl}
+                                alt={activeThread.recruiterName}
+                                className="w-5 h-5 rounded-full object-contain bg-white/10 p-0.5 border border-purple-400/30 shrink-0"
+                              />
+                            ) : (
+                              <Building2 className="w-3.5 h-3.5 text-purple-300 shrink-0" />
+                            ))}
+                          <span className="text-[10px] font-bold uppercase tracking-wider text-purple-200 truncate">
+                            {isRecruiter
+                              ? activeThread.recruiterName || m.sender_name || txt.recruiterBadge
+                              : txt.youBadge}
                           </span>
-                          {m.subject && (
-                            <span className="text-[10px] text-purple-200/80 truncate">
-                              {m.subject}
-                            </span>
-                          )}
                         </div>
 
                         {isEditing ? (
@@ -804,42 +908,15 @@ export default function CandidateMessagesPage() {
                 <div ref={endRef} />
               </div>
 
-              <div className="p-4 border-t border-purple-400/15 bg-white/[0.025] space-y-2.5">
-                <div className="flex items-center justify-between gap-2 flex-wrap">
-                  <div className="flex items-center gap-1.5 flex-wrap">
-                    <span className="text-[10px] font-semibold text-gray-400">
-                      {txt.quickRepliesLabel}:
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() => setReplyText(txt.quickAvailable)}
-                      className="px-2.5 py-1 rounded-lg bg-purple-950/60 hover:bg-purple-900/60 border border-purple-500/25 text-[10px] text-purple-200 transition cursor-pointer"
-                    >
-                      {txt.quickAvailable.slice(0, 28)}...
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setReplyText(txt.quickThanks)}
-                      className="px-2.5 py-1 rounded-lg bg-white/[0.05] hover:bg-white/[0.1] border border-white/10 text-[10px] text-gray-200 transition cursor-pointer"
-                    >
-                      {txt.quickThanks.slice(0, 26)}...
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setReplyText(txt.quickQuestions)}
-                      className="px-2.5 py-1 rounded-lg bg-white/[0.05] hover:bg-white/[0.1] border border-white/10 text-[10px] text-gray-200 transition cursor-pointer"
-                    >
-                      {txt.quickQuestions.slice(0, 26)}...
-                    </button>
-                  </div>
-
-                  {replyText.trim().length > 0 && (
+              <div className="p-4 border-t border-purple-400/15 bg-white/[0.025] space-y-2">
+                {replyText.trim().length > 0 && (
+                  <div className="flex justify-end">
                     <span className="text-[10px] text-purple-300 inline-flex items-center gap-1">
                       <Clock className="w-3 h-3" />
                       {txt.typingIndicator}
                     </span>
-                  )}
-                </div>
+                  </div>
+                )}
 
                 <form onSubmit={handleSendReply} className="flex flex-col sm:flex-row gap-2.5">
                   <input

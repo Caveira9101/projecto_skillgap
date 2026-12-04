@@ -299,6 +299,41 @@ const SIX_LANGUAGES: { code: LangCode; label: string }[] = [
   { code: 'ar', label: 'AR' }
 ];
 
+function resolveRegisteredCompanyName(compRow: any, profRow: any, user: any): string {
+  const pd =
+    profRow?.profile_data && typeof profRow.profile_data === 'object'
+      ? profRow.profile_data
+      : {};
+
+  const candidates = [
+    pd.commercialName,
+    pd.companyName,
+    pd.company_name,
+    pd.tradeName,
+    pd.officialName,
+    pd.legalName,
+    pd.name,
+    profRow?.company_name,
+    profRow?.name,
+    compRow?.name,
+    compRow?.company_name,
+    user?.user_metadata?.company_name,
+    user?.user_metadata?.companyName,
+    user?.user_metadata?.full_name
+  ];
+
+  for (const item of candidates) {
+    if (typeof item === 'string') {
+      const clean = item.trim();
+      if (clean && clean.toLowerCase() !== 'company') {
+        return clean;
+      }
+    }
+  }
+
+  return '';
+}
+
 export default function BusinessDashboardLayout({ children }: { children: React.ReactNode }) {
   const [lang, setLang] = useState<LangCode>('en');
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
@@ -337,7 +372,7 @@ export default function BusinessDashboardLayout({ children }: { children: React.
         setUnreadMessagesCount(count);
       }
     } catch {
-      // Ignora erro transitório caso política RLS seja restritiva
+      // Ignora erro transitório
     }
   }, []);
 
@@ -351,22 +386,36 @@ export default function BusinessDashboardLayout({ children }: { children: React.
       } = await supabase.auth.getUser();
 
       if (user) {
-        const [compRes, profRes] = await Promise.all([
-          supabase.from('companies').select('name').eq('owner_id', user.id).maybeSingle(),
+        const [compRes, profRes, dirRes] = await Promise.all([
+          supabase.from('companies').select('*').eq('owner_id', user.id).maybeSingle(),
           supabase
             .from('business_company_profiles')
-            .select('logo_url, profile_data')
+            .select('*')
             .eq('user_id', user.id)
-            .maybeSingle()
+            .maybeSingle(),
+          fetch('/api/chat/participants').then((r) => (r.ok ? r.json() : null)).catch(() => null)
         ]);
 
-        const profName = profRes.data?.profile_data?.commercialName || profRes.data?.profile_data?.officialName;
-        if (profName) {
-          setCompanyName(profName);
-        } else if (compRes.data?.name) {
-          setCompanyName(compRes.data.name);
-        }
-        setCompanyLogoUrl(profRes.data?.logo_url || '');
+        const apiCompany = Array.isArray(dirRes?.companies)
+          ? dirRes.companies.find(
+              (c: any) => c.userId === user.id || (compRes.data?.id && c.companyId === compRes.data.id)
+            )
+          : null;
+
+        const resolvedName =
+          resolveRegisteredCompanyName(compRes.data, profRes.data, user) ||
+          (apiCompany?.name && apiCompany.name.toLowerCase() !== 'company' ? apiCompany.name : '') ||
+          user.email?.split('@')[0] ||
+          '';
+
+        const resolvedLogo =
+          profRes.data?.logo_url ||
+          compRes.data?.logo_url ||
+          apiCompany?.logoUrl ||
+          '';
+
+        setCompanyName(resolvedName);
+        setCompanyLogoUrl(resolvedLogo);
       }
     }
 
@@ -603,7 +652,10 @@ export default function BusinessDashboardLayout({ children }: { children: React.
           </div>
 
           <div className="p-3 border-t border-white/[0.06]">
-            <div className="flex items-center justify-between gap-2 px-2.5 py-2 rounded-xl bg-[#0d0718] border border-white/[0.06]">
+            <Link
+              href="/dashboard/business/company-profile"
+              className="flex items-center justify-between gap-2 px-2.5 py-2 rounded-xl bg-[#0d0718] border border-white/[0.06] hover:border-purple-500/35 transition"
+            >
               <div className="flex items-center gap-2.5 min-w-0">
                 <div className="w-8 h-8 rounded-lg bg-[#160d29] border border-purple-500/20 flex items-center justify-center text-gray-300 shrink-0 overflow-hidden">
                   {companyLogoUrl ? (
@@ -626,7 +678,7 @@ export default function BusinessDashboardLayout({ children }: { children: React.
                 </div>
               </div>
               <ChevronDown className="w-3.5 h-3.5 text-gray-500 shrink-0" />
-            </div>
+            </Link>
           </div>
         </aside>
 
@@ -640,21 +692,23 @@ export default function BusinessDashboardLayout({ children }: { children: React.
                 <Menu className="w-5 h-5" />
               </button>
 
-              {companyLogoUrl && (
+              {(companyLogoUrl || companyName) && (
                 <Link
                   href="/dashboard/business/company-profile"
-                  className="flex items-center gap-2 px-2.5 py-1.5 rounded-xl bg-[#0d0718] border border-purple-500/30 hover:border-purple-400 transition min-w-0"
+                  className="flex items-center gap-2.5 px-3 py-1.5 rounded-xl bg-[#0d0718] border border-purple-500/30 hover:border-purple-400 transition min-w-0"
                 >
-                  <img
-                    src={companyLogoUrl}
-                    alt={companyName || 'Company Logo'}
-                    className="w-7 h-7 rounded-lg object-contain bg-white/5 shrink-0"
-                  />
-                  {companyName && (
-                    <span className="text-xs font-bold text-white truncate max-w-[110px] sm:max-w-[180px]">
-                      {companyName}
-                    </span>
+                  {companyLogoUrl ? (
+                    <img
+                      src={companyLogoUrl}
+                      alt={companyName || 'Company Logo'}
+                      className="w-7 h-7 rounded-lg object-contain bg-white/5 shrink-0"
+                    />
+                  ) : (
+                    <Building2 className="w-4 h-4 text-purple-300 shrink-0" />
                   )}
+                  <span className="text-xs font-bold text-white truncate max-w-[140px] sm:max-w-[240px]">
+                    {companyName || t.accountSub}
+                  </span>
                 </Link>
               )}
             </div>
