@@ -2,9 +2,6 @@ import crypto from 'crypto';
 import { NextRequest, NextResponse } from 'next/server';
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 
-export const runtime = 'nodejs';
-export const dynamic = 'force-dynamic';
-
 type AccountType = 'candidate' | 'company';
 type NormalizedOutcome = 'approved' | 'failed' | 'canceled_or_refunded' | 'ignored';
 
