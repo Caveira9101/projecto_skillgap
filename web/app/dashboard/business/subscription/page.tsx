@@ -21,20 +21,50 @@ import {
   X
 } from 'lucide-react';
 import {
-  B2B_PLANS,
+  B2B_PLANS as BASE_B2B_PLANS,
   supabase,
   fetchActiveCompanySubscription,
-  formatPlanPrice,
   generateInvoiceNumber,
   validatePaymentInputs,
   downloadInvoiceAsPdf,
   type B2BPlanConfig,
-  type CurrencyCode,
   type LangCode,
   type PaymentMethodId,
   type SubscriptionInvoiceRecord
 } from '@/lib/business-supabase';
 import { useBusinessDashboardLang } from '../layout';
+
+type DisplayPlan = Omit<B2BPlanConfig, 'id' | 'price'> & {
+  id: string;
+  price: number;
+  eurPrice: number | 'custom';
+};
+
+const EUR_PRICES_BY_PLAN_ID: Record<string, number | 'custom'> = {
+  starter: 129,
+  growth: 349,
+  volume: 899,
+  enterprise: 'custom'
+};
+
+const INDIVIDUAL_B2B_PLAN: DisplayPlan = {
+  ...(BASE_B2B_PLANS[0] || ({} as B2BPlanConfig)),
+  id: 'individual_b2b',
+  name: 'Individual B2B',
+  price: 59,
+  eurPrice: 59,
+  companySize: '1',
+  recruitersLimit: 1,
+  candidatesPerJob: 3
+};
+
+function formatEurPrice(price: number | 'custom', isPt: boolean): string {
+  if (price === 'custom') {
+    return isPt ? 'Sob consulta' : 'Custom';
+  }
+  const formatted = Number.isInteger(price) ? String(price) : price.toFixed(2);
+  return `€${formatted}`;
+}
 
 const LEVEL_TRANSLATIONS: Record<string, Record<LangCode, string>> = {
   '—': { en: '—', pt: '—', es: '—', fr: '—', de: '—', ar: '—' },
@@ -77,9 +107,29 @@ function translateLevel(value: string, lang: LangCode): string {
 
 export default function BusinessSubscriptionPage() {
   const { lang, refreshSubscription } = useBusinessDashboardLang();
-  const [currency, setCurrency] = useState<CurrencyCode>('EUR');
+  const isPt = lang === 'pt';
+
+  const plans = useMemo<DisplayPlan[]>(() => {
+    const mappedBase: DisplayPlan[] = BASE_B2B_PLANS.map((plan) => {
+      const mappedPrice = EUR_PRICES_BY_PLAN_ID[plan.id];
+      const numericPrice = typeof mappedPrice === 'number' ? mappedPrice : plan.price;
+      return {
+        ...plan,
+        price: numericPrice,
+        eurPrice: mappedPrice !== undefined ? mappedPrice : plan.price
+      };
+    });
+
+    const hasIndividual = mappedBase.some((p) => p.id === 'individual_b2b');
+    if (hasIndividual) {
+      return mappedBase;
+    }
+
+    return [INDIVIDUAL_B2B_PLAN, ...mappedBase];
+  }, []);
+
   const [activePlanId, setActivePlanId] = useState<string>('starter');
-  const [pendingPlan, setPendingPlan] = useState<B2BPlanConfig | null>(null);
+  const [pendingPlan, setPendingPlan] = useState<DisplayPlan | null>(null);
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethodId>('card');
   const [saving, setSaving] = useState(false);
   const [modalError, setModalError] = useState<string | null>(null);
@@ -95,15 +145,12 @@ export default function BusinessSubscriptionPage() {
   const [proofFile, setProofFile] = useState<File | null>(null);
   const [walletEmail, setWalletEmail] = useState('');
 
-  const isPt = lang === 'pt';
-
   useEffect(() => {
     let active = true;
     async function loadData() {
       const sub = await fetchActiveCompanySubscription();
       if (!active) return;
       setActivePlanId(sub.plan.id);
-      setCurrency(sub.currency);
 
       if (supabase) {
         const { data: authData } = await supabase.auth.getUser();
@@ -194,11 +241,12 @@ export default function BusinessSubscriptionPage() {
         throw new Error(isPt ? 'Sessão expirada. Inicie sessão novamente.' : 'Session expired. Please sign in again.');
       }
 
-      // A assinatura fica 'pending' até confirmação real do pagamento pelo gateway ou validação bancária
+      const amountValue = typeof pendingPlan.eurPrice === 'number' ? pendingPlan.eurPrice : 0;
+
       const { error: subError } = await supabase.from('company_subscriptions').upsert({
         user_id: userId,
         plan_id: pendingPlan.id,
-        currency,
+        currency: 'EUR',
         payment_method: paymentMethod,
         status: 'pending',
         updated_at: new Date().toISOString()
@@ -213,8 +261,8 @@ export default function BusinessSubscriptionPage() {
           invoice_number: invoiceNumber,
           plan_code: pendingPlan.id,
           plan_name: pendingPlan.name,
-          amount: pendingPlan.price,
-          currency,
+          amount: amountValue,
+          currency: 'EUR',
           payment_method: paymentMethod,
           payment_status: 'pending_verification',
           holder_or_reference: holderOrRef,
@@ -251,22 +299,22 @@ export default function BusinessSubscriptionPage() {
 
   const comparisonRows = useMemo(
     () => [
-      { label: isPt ? 'Recrutadores' : 'Recruiters', values: B2B_PLANS.map((p) => `${p.recruitersLimit}`) },
-      { label: isPt ? 'Vagas ativas' : 'Active Jobs', values: B2B_PLANS.map(() => (isPt ? 'Ilimitado' : 'Unlimited')) },
+      { label: isPt ? 'Recrutadores' : 'Recruiters', values: plans.map((p) => `${p.recruitersLimit}`) },
+      { label: isPt ? 'Vagas ativas' : 'Active Jobs', values: plans.map(() => (isPt ? 'Ilimitado' : 'Unlimited')) },
       {
         label: isPt ? 'Candidatos por vaga' : 'Candidates per Job',
-        values: B2B_PLANS.map((p) => `${p.candidatesPerJob}`)
+        values: plans.map((p) => `${p.candidatesPerJob}`)
       },
-      { label: 'AI Matching', values: B2B_PLANS.map((p) => translateLevel(p.aiMatching, lang)) },
-      { label: 'AI Ranking', values: B2B_PLANS.map((p) => translateLevel(p.aiRanking, lang)) },
-      { label: 'Skills Assessment', values: B2B_PLANS.map((p) => translateLevel(p.skillsAssessment, lang)) },
-      { label: 'SkillGap Analysis', values: B2B_PLANS.map((p) => translateLevel(p.skillGapAnalysis, lang)) },
-      { label: 'Candidate Evaluation', values: B2B_PLANS.map((p) => translateLevel(p.candidateEvaluation, lang)) },
-      { label: 'Analytics & Reporting', values: B2B_PLANS.map((p) => translateLevel(p.analyticsReporting, lang)) },
-      { label: 'SSO & Permissions', values: B2B_PLANS.map((p) => (p.ssoPermissions ? '✓' : '—')) },
-      { label: 'SLA', values: B2B_PLANS.map((p) => translateLevel(p.sla, lang)) }
+      { label: 'AI Matching', values: plans.map((p) => translateLevel(p.aiMatching, lang)) },
+      { label: 'AI Ranking', values: plans.map((p) => translateLevel(p.aiRanking, lang)) },
+      { label: 'Skills Assessment', values: plans.map((p) => translateLevel(p.skillsAssessment, lang)) },
+      { label: 'SkillGap Analysis', values: plans.map((p) => translateLevel(p.skillGapAnalysis, lang)) },
+      { label: 'Candidate Evaluation', values: plans.map((p) => translateLevel(p.candidateEvaluation, lang)) },
+      { label: 'Analytics & Reporting', values: plans.map((p) => translateLevel(p.analyticsReporting, lang)) },
+      { label: 'SSO & Permissions', values: plans.map((p) => (p.ssoPermissions ? '✓' : '—')) },
+      { label: 'SLA', values: plans.map((p) => translateLevel(p.sla, lang)) }
     ],
-    [isPt, lang]
+    [plans, isPt, lang]
   );
 
   const methodOptions: { id: PaymentMethodId; label: string; icon: React.ComponentType<{ className?: string }> }[] = [
@@ -289,24 +337,13 @@ export default function BusinessSubscriptionPage() {
           </h1>
           <p className="text-xs sm:text-sm text-gray-400 max-w-2xl mt-2 leading-relaxed">
             {isPt
-              ? 'Validação rigorosa dos dados de pagamento, ativação apenas após confirmação real e fatura em PDF.'
-              : 'Strict payment data validation, activation only after real confirmation, and downloadable PDF invoice.'}
+              ? 'Valores em EUR (€), validação rigorosa dos dados de pagamento, ativação apenas após confirmação real e fatura em PDF.'
+              : 'EUR (€) pricing, strict payment data validation, activation only after real confirmation, and downloadable PDF invoice.'}
           </p>
         </div>
 
-        <div className="inline-flex items-center rounded-xl bg-[#0c0618] border border-purple-500/30 p-1 shrink-0">
-          {(['EUR', 'USD'] as CurrencyCode[]).map((curr) => (
-            <button
-              key={curr}
-              type="button"
-              onClick={() => setCurrency(curr)}
-              className={`px-3.5 py-1.5 rounded-lg text-xs font-semibold transition cursor-pointer ${
-                currency === curr ? 'bg-[#6d28d9] text-white' : 'text-gray-400 hover:text-white'
-              }`}
-            >
-              {curr}
-            </button>
-          ))}
+        <div className="inline-flex items-center rounded-xl bg-[#0c0618] border border-purple-500/30 px-3.5 py-2 text-xs font-semibold text-purple-200 shrink-0">
+          EUR (€)
         </div>
       </div>
 
@@ -340,7 +377,7 @@ export default function BusinessSubscriptionPage() {
       )}
 
       <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5">
-        {B2B_PLANS.map((plan) => {
+        {plans.map((plan) => {
           const isCurrent = activePlanId === plan.id;
           return (
             <div
@@ -365,9 +402,11 @@ export default function BusinessSubscriptionPage() {
 
                 <div className="flex items-baseline gap-1.5 mb-5">
                   <span className="text-3xl font-extrabold text-white">
-                    {formatPlanPrice(plan.price, currency)}
+                    {formatEurPrice(plan.eurPrice, isPt)}
                   </span>
-                  <span className="text-xs text-gray-400">{isPt ? '/mês' : '/month'}</span>
+                  {plan.eurPrice !== 'custom' && (
+                    <span className="text-xs text-gray-400">{isPt ? '/mês' : '/month'}</span>
+                  )}
                 </div>
 
                 <div className="space-y-2.5 text-xs text-gray-300 border-t border-white/[0.06] pt-4">
@@ -455,7 +494,7 @@ export default function BusinessSubscriptionPage() {
               >
                 <div>
                   <p className="font-bold text-white">
-                    {inv.invoice_number} • {inv.plan_name} ({formatPlanPrice(Number(inv.amount), inv.currency)})
+                    {inv.invoice_number} • {inv.plan_name} ({formatEurPrice(Number(inv.amount), isPt)})
                   </p>
                   <p className="text-[11px] text-gray-400 mt-0.5">
                     {inv.payment_method} • {inv.payment_status} • {inv.payment_detail_masked || '-'}
@@ -487,9 +526,9 @@ export default function BusinessSubscriptionPage() {
             <thead>
               <tr className="bg-[#0d0718] border-b border-white/[0.06] text-gray-300">
                 <th className="py-3.5 px-4 font-semibold">{isPt ? 'Funcionalidade' : 'Feature'}</th>
-                {B2B_PLANS.map((plan) => (
+                {plans.map((plan) => (
                   <th key={plan.id} className="py-3.5 px-4 font-bold text-white">
-                    {plan.name} ({formatPlanPrice(plan.price, currency)})
+                    {plan.name} ({formatEurPrice(plan.eurPrice, isPt)})
                   </th>
                 ))}
               </tr>
@@ -499,7 +538,7 @@ export default function BusinessSubscriptionPage() {
                 <tr key={row.label}>
                   <td className="py-3 px-4 font-medium text-gray-200">{row.label}</td>
                   {row.values.map((val, idx) => (
-                    <td key={`${row.label}-${B2B_PLANS[idx].id}`} className="py-3 px-4 text-gray-300">
+                    <td key={`${row.label}-${plans[idx].id}`} className="py-3 px-4 text-gray-300">
                       {val}
                     </td>
                   ))}
@@ -521,8 +560,8 @@ export default function BusinessSubscriptionPage() {
                 </h3>
                 <p className="text-xs text-gray-400 mt-1">
                   <strong className="text-purple-300">{pendingPlan.name}</strong> —{' '}
-                  <strong className="text-white">{formatPlanPrice(pendingPlan.price, currency)}</strong>
-                  {isPt ? '/mês' : '/month'}
+                  <strong className="text-white">{formatEurPrice(pendingPlan.eurPrice, isPt)}</strong>
+                  {pendingPlan.eurPrice !== 'custom' && (isPt ? '/mês' : '/month')}
                 </p>
               </div>
               <button
@@ -622,7 +661,7 @@ export default function BusinessSubscriptionPage() {
                   {isPt
                     ? 'Beneficiário: SkillGap Platform • IBAN/NIB: MZ59 0001 0000 1234 5678 9012 3 • Valor: '
                     : 'Beneficiary: SkillGap Platform • IBAN/NIB: MZ59 0001 0000 1234 5678 9012 3 • Amount: '}
-                  <strong className="text-white">{formatPlanPrice(pendingPlan.price, currency)}</strong>
+                  <strong className="text-white">{formatEurPrice(pendingPlan.eurPrice, isPt)}</strong>
                 </p>
                 <input
                   type="text"
@@ -654,8 +693,8 @@ export default function BusinessSubscriptionPage() {
                 </p>
                 <p className="text-[11px] text-gray-300 leading-relaxed">
                   {isPt
-                    ? 'Introduza o e-mail real associado à carteira digital. A ativação ocorre após confirmação do gateway.'
-                    : 'Enter the real email linked to your digital wallet. Activation occurs after gateway confirmation.'}
+                    ? 'Introduza o e-mail real associado à carteira digital. A ativação ocorre apenas após confirmação do gateway.'
+                    : 'Enter the real email linked to your digital wallet. Activation occurs only after gateway confirmation.'}
                 </p>
                 <input
                   type="email"

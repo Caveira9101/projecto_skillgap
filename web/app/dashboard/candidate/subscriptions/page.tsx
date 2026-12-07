@@ -26,20 +26,21 @@ import {
   type SubscriptionInvoiceRecord
 } from '@/lib/business-supabase';
 
-type BillingCurrency = 'EUR' | 'USD';
+type BillingCurrency = 'EUR';
 type PaymentMethod = 'card' | 'bank_transfer' | 'apple_pay' | 'google_pay';
 type PlanTier = 'free' | 'normal' | 'advanced';
 
+const CURRENCY: BillingCurrency = 'EUR';
+
 const PLAN_PRICES: Record<PlanTier, number> = {
   free: 0,
-  normal: 19.99,
-  advanced: 79.99
+  normal: 7.99,
+  advanced: 29.99
 };
 
-function formatAmount(amount: number, currency: BillingCurrency): string {
-  const symbol = currency === 'EUR' ? '€' : '$';
+function formatAmount(amount: number): string {
   const formatted = Number.isInteger(amount) ? String(amount) : amount.toFixed(2);
-  return `${symbol}${formatted}`;
+  return `€${formatted}`;
 }
 
 export default function CandidateSubscriptionsPage() {
@@ -49,7 +50,6 @@ export default function CandidateSubscriptionsPage() {
   const [userId, setUserId] = useState<string | null>(null);
   const [currentTier, setCurrentTier] = useState<PlanTier>('free');
   const [pendingTier, setPendingTier] = useState<PlanTier | null>(null);
-  const [currency, setCurrency] = useState<BillingCurrency>('EUR');
   const [checkoutTier, setCheckoutTier] = useState<PlanTier | null>(null);
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>('card');
   const [saving, setSaving] = useState(false);
@@ -92,9 +92,6 @@ export default function CandidateSubscriptionsPage() {
             setCurrentTier(data.plan_tier);
           } else if (data.status === 'pending' && (data.plan_tier === 'normal' || data.plan_tier === 'advanced')) {
             setPendingTier(data.plan_tier);
-          }
-          if (data.currency === 'USD' || data.currency === 'EUR') {
-            setCurrency(data.currency);
           }
           if (data.payment_method) {
             setPaymentMethod(data.payment_method);
@@ -170,7 +167,7 @@ export default function CandidateSubscriptionsPage() {
             {
               user_id: userId,
               plan_tier: 'free',
-              currency,
+              currency: CURRENCY,
               payment_method: null,
               status: 'active',
               updated_at: new Date().toISOString()
@@ -207,14 +204,13 @@ export default function CandidateSubscriptionsPage() {
 
       const invoiceNumber = generateInvoiceNumber('INV-CND');
 
-      // Planos pagos ficam 'pending' até confirmação real do gateway ou banco
       const { error } = await supabase
         .from('candidate_subscriptions')
         .upsert(
           {
             user_id: userId,
             plan_tier: tier,
-            currency,
+            currency: CURRENCY,
             payment_method: method,
             status: 'pending',
             updated_at: new Date().toISOString()
@@ -232,7 +228,7 @@ export default function CandidateSubscriptionsPage() {
           plan_code: tier,
           plan_name: planNames[tier],
           amount,
-          currency,
+          currency: CURRENCY,
           payment_method: method,
           payment_status: 'pending_verification',
           holder_or_reference: holderOrRef,
@@ -296,26 +292,13 @@ export default function CandidateSubscriptionsPage() {
           </h1>
           <p className="text-sm text-gray-400 mt-1">
             {isPt
-              ? 'Validação rigorosa dos dados, ativação apenas após confirmação real e fatura em PDF.'
-              : 'Strict data validation, activation only after real confirmation, and PDF invoice.'}
+              ? 'Preços em EUR (€), validação rigorosa dos dados, ativação apenas após confirmação real e fatura em PDF.'
+              : 'EUR (€) pricing, strict data validation, activation only after real confirmation, and PDF invoice.'}
           </p>
         </div>
 
-        <div className="inline-flex rounded-xl bg-[#0c0716] border border-purple-500/30 p-1">
-          {(['EUR', 'USD'] as BillingCurrency[]).map((curr) => (
-            <button
-              key={curr}
-              type="button"
-              onClick={() => setCurrency(curr)}
-              className={`px-3.5 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer ${
-                currency === curr
-                  ? 'bg-gradient-to-r from-purple-600 to-indigo-600 text-white'
-                  : 'text-gray-400 hover:text-white'
-              }`}
-            >
-              {curr === 'EUR' ? 'EUR (€)' : 'USD ($)'}
-            </button>
-          ))}
+        <div className="inline-flex items-center rounded-xl bg-[#0c0716] border border-purple-500/30 px-3.5 py-2 text-xs font-bold text-purple-200">
+          EUR (€)
         </div>
       </div>
 
@@ -353,6 +336,7 @@ export default function CandidateSubscriptionsPage() {
           const isCurrent = currentTier === tier;
           const isPending = pendingTier === tier;
           const isAdvanced = tier === 'advanced';
+          const hasAiIncluded = tier === 'normal' || tier === 'advanced';
           const isUnlimited = tier === 'normal' || tier === 'advanced';
 
           return (
@@ -383,7 +367,7 @@ export default function CandidateSubscriptionsPage() {
 
                 <div className="mt-5 mb-6 flex items-baseline gap-1.5">
                   <span className="text-3xl font-extrabold text-white">
-                    {formatAmount(PLAN_PRICES[tier], currency)}
+                    {formatAmount(PLAN_PRICES[tier])}
                   </span>
                   <span className="text-xs text-gray-400">{isPt ? '/ mês' : '/ month'}</span>
                 </div>
@@ -406,15 +390,23 @@ export default function CandidateSubscriptionsPage() {
                     <span>{isPt ? 'Perfil profissional e CV' : 'Professional profile & CV'}</span>
                   </li>
                   <li className="flex items-center gap-2">
-                    <Check className="w-4 h-4 text-purple-400 shrink-0" />
+                    <Check className="w-4 h-4 text-emerald-400 shrink-0" />
+                    <span>{isPt ? 'Acesso às vagas e acompanhamento' : 'Job access & application tracking'}</span>
+                  </li>
+                  <li className="flex items-center gap-2">
+                    <Sparkles className={`w-4 h-4 shrink-0 ${hasAiIncluded ? 'text-purple-400' : 'text-gray-500'}`} />
                     <span>
-                      {tier === 'advanced'
-                        ? isPt
-                          ? 'Acesso completo à IA e análise de Skill Gaps'
-                          : 'Full AI access & Skill Gap analysis'
+                      {hasAiIncluded
+                        ? tier === 'advanced'
+                          ? isPt
+                            ? 'Acesso completo à IA e análise avançada de Skill Gaps'
+                            : 'Full AI access & advanced Skill Gap analysis'
+                          : isPt
+                          ? 'Inteligência Artificial disponível (Assistente IA & Skill Gap)'
+                          : 'AI available (AI Assistant & Skill Gap)'
                         : isPt
-                        ? 'Acesso às vagas e acompanhamento'
-                        : 'Job access & application tracking'}
+                        ? 'IA bloqueada no plano Grátis (disponível a partir do Normal)'
+                        : 'AI locked on Free plan (available from Normal)'}
                     </span>
                   </li>
                 </ul>
@@ -472,7 +464,7 @@ export default function CandidateSubscriptionsPage() {
               <p className="text-xs text-gray-400 mt-0.5">
                 {planNames[checkoutTier]} •{' '}
                 <strong className="text-emerald-400">
-                  {formatAmount(PLAN_PRICES[checkoutTier], currency)}
+                  {formatAmount(PLAN_PRICES[checkoutTier])}
                 </strong>
               </p>
             </div>
@@ -674,7 +666,7 @@ export default function CandidateSubscriptionsPage() {
               >
                 <div>
                   <p className="font-bold text-white">
-                    {inv.invoice_number} • {inv.plan_name} ({formatAmount(Number(inv.amount), inv.currency)})
+                    {inv.invoice_number} • {inv.plan_name} ({formatAmount(Number(inv.amount))})
                   </p>
                   <p className="text-[11px] text-gray-400">
                     {inv.payment_method} • {inv.payment_status} • {inv.payment_detail_masked || '-'}
