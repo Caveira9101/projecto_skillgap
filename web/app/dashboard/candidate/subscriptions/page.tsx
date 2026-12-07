@@ -5,9 +5,6 @@ import {
   Check,
   Sparkles,
   CreditCard,
-  Landmark,
-  Smartphone,
-  Wallet,
   ShieldCheck,
   CheckCircle2,
   AlertCircle,
@@ -15,19 +12,17 @@ import {
   Download,
   FileText,
   Clock,
-  X
+  ExternalLink
 } from 'lucide-react';
 import { useDashboardLang } from '../layout';
 import { supabase } from '@/lib/supabase/client';
 import {
-  validatePaymentInputs,
   downloadInvoiceAsPdf,
   generateInvoiceNumber,
   type SubscriptionInvoiceRecord
 } from '@/lib/business-supabase';
 
 type BillingCurrency = 'EUR';
-type PaymentMethod = 'card' | 'bank_transfer' | 'apple_pay' | 'google_pay';
 type PlanTier = 'free' | 'normal' | 'advanced';
 
 const CURRENCY: BillingCurrency = 'EUR';
@@ -36,6 +31,11 @@ const PLAN_PRICES: Record<PlanTier, number> = {
   free: 0,
   normal: 7.99,
   advanced: 29.99
+};
+
+const DODO_B2C_PRODUCT_IDS: Partial<Record<PlanTier, string>> = {
+  normal: 'pdt_0NtYdlVrwGlqevr8dxBcT',
+  advanced: 'pdt_0NtYe7s6o8KXJfaNyHrxi'
 };
 
 function formatAmount(amount: number): string {
@@ -48,23 +48,13 @@ export default function CandidateSubscriptionsPage() {
   const isPt = lang === 'pt';
 
   const [userId, setUserId] = useState<string | null>(null);
+  const [userEmail, setUserEmail] = useState<string>('');
   const [currentTier, setCurrentTier] = useState<PlanTier>('free');
   const [pendingTier, setPendingTier] = useState<PlanTier | null>(null);
-  const [checkoutTier, setCheckoutTier] = useState<PlanTier | null>(null);
-  const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>('card');
-  const [saving, setSaving] = useState(false);
-  const [modalError, setModalError] = useState<string | null>(null);
+  const [processingTier, setProcessingTier] = useState<PlanTier | null>(null);
   const [feedback, setFeedback] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
   const [invoices, setInvoices] = useState<SubscriptionInvoiceRecord[]>([]);
   const [lastInvoice, setLastInvoice] = useState<SubscriptionInvoiceRecord | null>(null);
-
-  const [cardHolder, setCardHolder] = useState('');
-  const [cardNumber, setCardNumber] = useState('');
-  const [cardExpiry, setCardExpiry] = useState('');
-  const [cardCvv, setCardCvv] = useState('');
-  const [transferRef, setTransferRef] = useState('');
-  const [proofFile, setProofFile] = useState<File | null>(null);
-  const [walletEmail, setWalletEmail] = useState('');
 
   const planNames: Record<PlanTier, string> = {
     free: isPt ? 'Grátis' : 'Free',
@@ -77,9 +67,24 @@ export default function CandidateSubscriptionsPage() {
     async function loadSub() {
       try {
         const { data: authData } = await supabase.auth.getUser();
-        const uid = authData?.user?.id;
+        const user = authData?.user;
+        const uid = user?.id;
         if (!uid || !active) return;
         setUserId(uid);
+        setUserEmail(user?.email || '');
+
+        if (typeof window !== 'undefined') {
+          const params = new URLSearchParams(window.location.search);
+          if (params.get('payment') === 'returned') {
+            const inv = params.get('invoice');
+            setFeedback({
+              type: 'success',
+              text: isPt
+                ? `Regresso do checkout Dodo Payments${inv ? ` (${inv})` : ''}. A subscrição fica ativa automaticamente assim que o webhook confirmar o pagamento.`
+                : `Returned from Dodo Payments checkout${inv ? ` (${inv})` : ''}. Your subscription activates automatically once the webhook confirms payment.`
+            });
+          }
+        }
 
         const { data } = await supabase
           .from('candidate_subscriptions')
@@ -88,13 +93,11 @@ export default function CandidateSubscriptionsPage() {
           .maybeSingle();
 
         if (active && data) {
-          if (data.status === 'active' && (data.plan_tier === 'normal' || data.plan_tier === 'advanced' || data.plan_tier === 'free')) {
-            setCurrentTier(data.plan_tier);
-          } else if (data.status === 'pending' && (data.plan_tier === 'normal' || data.plan_tier === 'advanced')) {
-            setPendingTier(data.plan_tier);
-          }
-          if (data.payment_method) {
-            setPaymentMethod(data.payment_method);
+          const resolvedTier = (data.plan_tier || data.plan_id) as PlanTier;
+          if (data.status === 'active' && (resolvedTier === 'normal' || resolvedTier === 'advanced' || resolvedTier === 'free')) {
+            setCurrentTier(resolvedTier);
+          } else if (data.status === 'pending' && (resolvedTier === 'normal' || resolvedTier === 'advanced')) {
+            setPendingTier(resolvedTier);
           }
         }
 
@@ -117,48 +120,18 @@ export default function CandidateSubscriptionsPage() {
     return () => {
       active = false;
     };
-  }, []);
+  }, [isPt]);
 
-  const resetFields = () => {
-    setCardHolder('');
-    setCardNumber('');
-    setCardExpiry('');
-    setCardCvv('');
-    setTransferRef('');
-    setProofFile(null);
-    setWalletEmail('');
-    setModalError(null);
-  };
-
-  const persistSubscription = async (tier: PlanTier, method: PaymentMethod) => {
-    setModalError(null);
-    const amount = PLAN_PRICES[tier];
-
-    if (amount > 0) {
-      const validationError = validatePaymentInputs({
-        method,
-        cardHolder,
-        cardNumber,
-        cardExpiry,
-        cardCvv,
-        transferRef,
-        proofFile,
-        walletEmail,
-        isPt
-      });
-      if (validationError) {
-        setModalError(validationError);
-        return;
-      }
-    }
-
-    setSaving(true);
+  const handlePlanAction = async (tier: PlanTier) => {
     setFeedback(null);
+    setProcessingTier(tier);
 
     try {
       if (!userId) {
         throw new Error(isPt ? 'Sessão expirada. Inicie sessão novamente.' : 'Session expired. Please sign in again.');
       }
+
+      const amount = PLAN_PRICES[tier];
 
       if (amount === 0) {
         const { error } = await supabase
@@ -185,39 +158,27 @@ export default function CandidateSubscriptionsPage() {
         return;
       }
 
-      const cleanDigits = cardNumber.replace(/\D/g, '');
-      const maskedDetail =
-        method === 'card'
-          ? `Card •••• ${cleanDigits.slice(-4)} (${cardExpiry.trim()})`
-          : method === 'bank_transfer'
-          ? `Bank Ref: ${transferRef.trim()}`
-          : method === 'apple_pay'
-          ? `Apple Pay (${walletEmail.trim()})`
-          : `Google Pay (${walletEmail.trim()})`;
-
-      const holderOrRef =
-        method === 'card'
-          ? cardHolder.trim()
-          : method === 'bank_transfer'
-          ? transferRef.trim()
-          : walletEmail.trim();
+      const productId = DODO_B2C_PRODUCT_IDS[tier];
+      if (!productId) {
+        throw new Error('Product ID not configured for this plan.');
+      }
 
       const invoiceNumber = generateInvoiceNumber('INV-CND');
 
-      const { error } = await supabase
+      const { error: subError } = await supabase
         .from('candidate_subscriptions')
         .upsert(
           {
             user_id: userId,
             plan_tier: tier,
             currency: CURRENCY,
-            payment_method: method,
+            payment_method: 'dodo_payments',
             status: 'pending',
             updated_at: new Date().toISOString()
           },
           { onConflict: 'user_id' }
         );
-      if (error) throw error;
+      if (subError) throw subError;
 
       const { data: inserted, error: invError } = await supabase
         .from('subscription_invoices')
@@ -229,11 +190,11 @@ export default function CandidateSubscriptionsPage() {
           plan_name: planNames[tier],
           amount,
           currency: CURRENCY,
-          payment_method: method,
+          payment_method: 'dodo_payments',
           payment_status: 'pending_verification',
-          holder_or_reference: holderOrRef,
-          payment_detail_masked: maskedDetail,
-          proof_file_name: method === 'bank_transfer' ? proofFile?.name || null : null,
+          holder_or_reference: userEmail || userId,
+          payment_detail_masked: `Dodo Checkout (${productId})`,
+          proof_file_name: null,
           gateway_reference: null
         })
         .select()
@@ -245,32 +206,36 @@ export default function CandidateSubscriptionsPage() {
       setLastInvoice(rec);
       setInvoices((prev) => [rec, ...prev]);
       setPendingTier(tier);
-      setCheckoutTier(null);
-      resetFields();
 
-      setFeedback({
-        type: 'success',
-        text: isPt
-          ? `Pedido ${invoiceNumber} registado. A assinatura permanece PENDENTE até confirmação real do pagamento. Fatura PDF disponível.`
-          : `Order ${invoiceNumber} recorded. Subscription remains PENDING until real payment confirmation. PDF invoice available.`
+      const checkoutRes = await fetch('/api/checkout/dodo', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          accountType: 'candidate',
+          planId: tier,
+          userId,
+          invoiceNumber,
+          customerEmail: userEmail
+        })
       });
-    } catch (err: any) {
-      setModalError(
-        err?.message || (isPt ? 'Não foi possível registar o pedido.' : 'Could not record subscription order.')
-      );
-    } finally {
-      setSaving(false);
-    }
-  };
 
-  const handlePlanAction = (tier: PlanTier) => {
-    setFeedback(null);
-    resetFields();
-    if (tier === 'free') {
-      persistSubscription('free', 'card');
-      return;
+      const checkoutData = await checkoutRes.json();
+      if (!checkoutRes.ok || !checkoutData?.checkoutUrl) {
+        throw new Error(
+          checkoutData?.error ||
+            (isPt ? 'Não foi possível iniciar o checkout no Dodo Payments.' : 'Could not start Dodo Payments checkout.')
+        );
+      }
+
+      window.location.href = checkoutData.checkoutUrl;
+    } catch (err: any) {
+      setFeedback({
+        type: 'error',
+        text: err?.message || (isPt ? 'Não foi possível iniciar o pagamento.' : 'Could not start payment.')
+      });
+    } finally {
+      setProcessingTier(null);
     }
-    setCheckoutTier(tier);
   };
 
   return (
@@ -292,8 +257,8 @@ export default function CandidateSubscriptionsPage() {
           </h1>
           <p className="text-sm text-gray-400 mt-1">
             {isPt
-              ? 'Preços em EUR (€), validação rigorosa dos dados, ativação apenas após confirmação real e fatura em PDF.'
-              : 'EUR (€) pricing, strict data validation, activation only after real confirmation, and PDF invoice.'}
+              ? 'Pagamentos seguros via Dodo Payments em EUR (€). Ativação automática após confirmação do pagamento.'
+              : 'Secure payments via Dodo Payments in EUR (€). Automatic activation after payment confirmation.'}
           </p>
         </div>
 
@@ -336,6 +301,7 @@ export default function CandidateSubscriptionsPage() {
           const isCurrent = currentTier === tier;
           const isPending = pendingTier === tier;
           const isAdvanced = tier === 'advanced';
+          const isBusy = processingTier === tier;
           const hasAiIncluded = tier === 'normal' || tier === 'advanced';
           const isUnlimited = tier === 'normal' || tier === 'advanced';
 
@@ -414,9 +380,9 @@ export default function CandidateSubscriptionsPage() {
 
               <button
                 type="button"
-                disabled={isCurrent || saving}
+                disabled={isCurrent || processingTier !== null}
                 onClick={() => handlePlanAction(tier)}
-                className={`w-full py-2.5 px-4 rounded-xl text-xs font-bold transition flex items-center justify-center gap-2 cursor-pointer ${
+                className={`w-full py-2.5 px-4 rounded-xl text-xs font-bold transition flex items-center justify-center gap-2 cursor-pointer disabled:opacity-60 ${
                   isCurrent
                     ? 'bg-emerald-950/40 border border-emerald-500/30 text-emerald-400 cursor-default'
                     : isPending
@@ -426,14 +392,18 @@ export default function CandidateSubscriptionsPage() {
               >
                 {isAdvanced && !isCurrent && <Sparkles className="w-4 h-4" />}
                 <span>
-                  {isCurrent
+                  {isBusy
+                    ? isPt
+                      ? 'A abrir checkout...'
+                      : 'Opening checkout...'
+                    : isCurrent
                     ? isPt
                       ? 'Plano Atual'
                       : 'Current Plan'
                     : isPending
                     ? isPt
-                      ? 'Pendente de Confirmação'
-                      : 'Pending Confirmation'
+                      ? 'Continuar Pagamento'
+                      : 'Continue Payment'
                     : tier === 'free'
                     ? isPt
                       ? 'Ativar Plano Grátis'
@@ -442,208 +412,28 @@ export default function CandidateSubscriptionsPage() {
                     ? 'Subscrever Agora'
                     : 'Subscribe Now'}
                 </span>
+                {tier !== 'free' && !isCurrent && !isBusy && <ExternalLink className="w-3.5 h-3.5" />}
               </button>
             </div>
           );
         })}
       </div>
 
-      {checkoutTier && (
-        <form
-          onSubmit={(e) => {
-            e.preventDefault();
-            persistSubscription(checkoutTier, paymentMethod);
-          }}
-          className="p-6 rounded-2xl bg-[#0c0716] border border-purple-500/40 space-y-5"
-        >
-          <div className="flex items-center justify-between gap-4 border-b border-purple-900/30 pb-4">
-            <div>
-              <h2 className="text-lg font-bold text-white">
-                {isPt ? 'Concluir Subscrição' : 'Complete Subscription'}
-              </h2>
-              <p className="text-xs text-gray-400 mt-0.5">
-                {planNames[checkoutTier]} •{' '}
-                <strong className="text-emerald-400">
-                  {formatAmount(PLAN_PRICES[checkoutTier])}
-                </strong>
-              </p>
-            </div>
-            <button
-              type="button"
-              onClick={() => setCheckoutTier(null)}
-              className="p-2 rounded-xl bg-white/5 text-gray-400 hover:text-white cursor-pointer"
-            >
-              <X className="w-4 h-4" />
-            </button>
-          </div>
-
-          {modalError && (
-            <div className="p-3 rounded-xl bg-red-950/60 border border-red-500/40 text-xs text-red-200 flex items-center gap-2">
-              <AlertCircle className="w-4 h-4 shrink-0 text-red-400" />
-              <span>{modalError}</span>
-            </div>
-          )}
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-            {[
-              { id: 'card', label: isPt ? 'Cartão Crédito/Débito' : 'Credit / Debit Card', icon: CreditCard },
-              { id: 'bank_transfer', label: isPt ? 'Transferência Bancária' : 'Bank Transfer', icon: Landmark },
-              { id: 'apple_pay', label: 'Apple Pay', icon: Smartphone },
-              { id: 'google_pay', label: 'Google Pay', icon: Wallet }
-            ].map((m) => {
-              const IconComp = m.icon;
-              const activeMethod = paymentMethod === m.id;
-              return (
-                <button
-                  key={m.id}
-                  type="button"
-                  onClick={() => {
-                    setPaymentMethod(m.id as PaymentMethod);
-                    setModalError(null);
-                  }}
-                  className={`p-3.5 rounded-xl border text-xs font-semibold flex items-center gap-2.5 transition cursor-pointer ${
-                    activeMethod
-                      ? 'bg-purple-600/25 border-purple-500 text-white'
-                      : 'bg-white/5 border-purple-500/15 text-gray-300'
-                  }`}
-                >
-                  <IconComp className="w-4 h-4 text-purple-400 shrink-0" />
-                  <span>{m.label}</span>
-                </button>
-              );
-            })}
-          </div>
-
-          {paymentMethod === 'card' && (
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
-              <input
-                type="text"
-                required
-                value={cardHolder}
-                onChange={(e) => setCardHolder(e.target.value)}
-                placeholder={isPt ? 'Nome completo do titular' : 'Full cardholder name'}
-                className="bg-white/5 border border-purple-500/20 rounded-xl px-3.5 py-2.5 text-white"
-              />
-              <input
-                type="text"
-                required
-                inputMode="numeric"
-                maxLength={19}
-                value={cardNumber}
-                onChange={(e) => setCardNumber(e.target.value)}
-                placeholder={isPt ? 'Número real do cartão (Luhn)' : 'Valid card number (Luhn)'}
-                className="bg-white/5 border border-purple-500/20 rounded-xl px-3.5 py-2.5 text-white"
-              />
-              <input
-                type="text"
-                required
-                maxLength={5}
-                value={cardExpiry}
-                onChange={(e) => setCardExpiry(e.target.value)}
-                placeholder="MM/AA"
-                className="bg-white/5 border border-purple-500/20 rounded-xl px-3.5 py-2.5 text-white"
-              />
-              <input
-                type="password"
-                required
-                inputMode="numeric"
-                maxLength={4}
-                value={cardCvv}
-                onChange={(e) => setCardCvv(e.target.value)}
-                placeholder="CVV"
-                className="bg-white/5 border border-purple-500/20 rounded-xl px-3.5 py-2.5 text-white"
-              />
-            </div>
-          )}
-
-          {paymentMethod === 'bank_transfer' && (
-            <div className="space-y-3 text-xs text-gray-300 bg-white/5 p-4 rounded-xl border border-purple-500/20">
-              <p>
-                {isPt
-                  ? 'IBAN/NIB: MZ59 0001 0000 1234 5678 9012 3 • Beneficiário: SkillGap Platform'
-                  : 'IBAN/NIB: MZ59 0001 0000 1234 5678 9012 3 • Beneficiary: SkillGap Platform'}
-              </p>
-              <input
-                type="text"
-                required
-                value={transferRef}
-                onChange={(e) => setTransferRef(e.target.value)}
-                placeholder={isPt ? 'Referência oficial da transferência (mín. 6 caracteres)' : 'Official transfer reference (min 6 chars)'}
-                className="w-full bg-[#0c0716] border border-purple-500/20 rounded-xl px-3.5 py-2.5 text-white"
-              />
-              <div className="space-y-1">
-                <label className="block text-[11px] text-gray-400">
-                  {isPt ? 'Comprovativo obrigatório (PDF/PNG/JPG):' : 'Mandatory receipt (PDF/PNG/JPG):'}
-                </label>
-                <input
-                  type="file"
-                  required
-                  accept=".pdf,.png,.jpg,.jpeg"
-                  onChange={(e) => setProofFile(e.target.files?.[0] || null)}
-                  className="w-full text-[11px] text-gray-300"
-                />
-              </div>
-            </div>
-          )}
-
-          {(paymentMethod === 'apple_pay' || paymentMethod === 'google_pay') && (
-            <div className="space-y-2 text-xs text-gray-300 bg-white/5 p-4 rounded-xl border border-purple-500/20">
-              <p>
-                {isPt
-                  ? 'Introduza o e-mail real associado à carteira digital. A ativação ocorre apenas após confirmação real.'
-                  : 'Enter the real email linked to your digital wallet. Activation occurs only after real confirmation.'}
-              </p>
-              <input
-                type="email"
-                required
-                value={walletEmail}
-                onChange={(e) => setWalletEmail(e.target.value)}
-                placeholder="nome@dominio.com"
-                className="w-full bg-[#0c0716] border border-purple-500/20 rounded-xl px-3.5 py-2.5 text-white"
-              />
-            </div>
-          )}
-
-          <div className="rounded-xl bg-amber-950/30 border border-amber-500/30 p-3 text-[11px] text-amber-200 flex items-center gap-2">
-            <Clock className="w-4 h-4 shrink-0 text-amber-400" />
-            <span>
-              {isPt
-                ? 'A subscrição fica PENDENTE até confirmação real do pagamento. Fatura disponível em PDF.'
-                : 'Subscription stays PENDING until real payment confirmation. Invoice downloadable in PDF.'}
-            </span>
-          </div>
-
-          <div className="flex flex-wrap items-center justify-between gap-4 pt-2">
-            <div className="flex items-center gap-2 text-[11px] text-gray-400">
-              <ShieldCheck className="w-4 h-4 text-emerald-400 shrink-0" />
-              <span>PDF Invoice</span>
-            </div>
-
-            <div className="flex items-center gap-3">
-              <button
-                type="button"
-                onClick={() => setCheckoutTier(null)}
-                className="px-4 py-2.5 rounded-xl bg-white/5 text-xs text-gray-300 cursor-pointer"
-              >
-                {isPt ? 'Cancelar' : 'Cancel'}
-              </button>
-              <button
-                type="submit"
-                disabled={saving}
-                className="px-5 py-2.5 rounded-xl bg-gradient-to-r from-purple-600 to-indigo-600 text-xs font-bold text-white cursor-pointer"
-              >
-                {saving
-                  ? isPt
-                    ? 'A registar...'
-                    : 'Submitting...'
-                  : isPt
-                  ? 'Registar Pedido'
-                  : 'Submit Order'}
-              </button>
-            </div>
-          </div>
-        </form>
-      )}
+      <div className="rounded-xl bg-amber-950/30 border border-amber-500/30 p-3.5 text-xs text-amber-200 flex items-center justify-between gap-3 flex-wrap">
+        <div className="flex items-center gap-2">
+          <Clock className="w-4 h-4 shrink-0 text-amber-400" />
+          <span>
+            {isPt
+              ? 'O acesso Premium é ativado automaticamente assim que o Dodo Payments confirmar o pagamento.'
+              : 'Premium access is activated automatically as soon as Dodo Payments confirms your payment.'}
+          </span>
+        </div>
+        <div className="flex items-center gap-1.5 text-[11px] text-emerald-300">
+          <ShieldCheck className="w-4 h-4 text-emerald-400" />
+          <CreditCard className="w-4 h-4 text-purple-300" />
+          <span>Dodo Payments Checkout</span>
+        </div>
+      </div>
 
       {/* Histórico de Faturas PDF */}
       <div className="p-6 rounded-2xl bg-[#0c0716] border border-purple-900/40 space-y-3">
