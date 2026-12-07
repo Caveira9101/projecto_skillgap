@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useEffect, useMemo, useState } from 'react';
+import Link from 'next/link';
 import {
   Check,
   Sparkles,
@@ -18,6 +19,7 @@ import {
   CheckCircle2,
   AlertCircle,
   Clock,
+  MessageSquare,
   X
 } from 'lucide-react';
 import {
@@ -38,31 +40,119 @@ type DisplayPlan = Omit<B2BPlanConfig, 'id' | 'price'> & {
   id: string;
   price: number;
   eurPrice: number | 'custom';
+  hideEmployees?: boolean;
 };
 
 const EUR_PRICES_BY_PLAN_ID: Record<string, number | 'custom'> = {
-  starter: 129,
-  growth: 349,
-  volume: 899,
+  starter: 129.99,
+  growth: 349.99,
+  volume: 899.99,
   enterprise: 'custom'
 };
 
-const INDIVIDUAL_B2B_PLAN: DisplayPlan = {
+const EXCLUDED_PLAN_IDS = new Set(['business', 'enterprise-plus', 'enterprise_plus']);
+
+const SOLO_B2B_PLAN: DisplayPlan = {
   ...(BASE_B2B_PLANS[0] || ({} as B2BPlanConfig)),
-  id: 'individual_b2b',
-  name: 'Individual B2B',
-  price: 59,
-  eurPrice: 59,
-  companySize: '1',
+  id: 'solo_b2b',
+  name: 'Solo',
+  price: 59.99,
+  eurPrice: 59.99,
+  companySize: '',
   recruitersLimit: 1,
-  candidatesPerJob: 3
+  candidatesPerJob: 3,
+  hideEmployees: true
 };
 
-function formatEurPrice(price: number | 'custom', isPt: boolean): string {
-  if (price === 'custom') {
-    return isPt ? 'Sob consulta' : 'Custom';
+const PLAN_NAME_TRANSLATIONS: Record<string, Record<LangCode, string>> = {
+  solo_b2b: {
+    en: 'Solo',
+    pt: 'Solo',
+    es: 'Solo',
+    fr: 'Solo',
+    de: 'Solo',
+    ar: 'سولو'
+  },
+  starter: {
+    en: 'Starter',
+    pt: 'Starter',
+    es: 'Starter',
+    fr: 'Starter',
+    de: 'Starter',
+    ar: 'ستارتر'
+  },
+  growth: {
+    en: 'Growth',
+    pt: 'Growth',
+    es: 'Growth',
+    fr: 'Growth',
+    de: 'Growth',
+    ar: 'نمو'
+  },
+  volume: {
+    en: 'Volume',
+    pt: 'Volume',
+    es: 'Volume',
+    fr: 'Volume',
+    de: 'Volume',
+    ar: 'فوليوم'
+  },
+  enterprise: {
+    en: 'Enterprise',
+    pt: 'Enterprise',
+    es: 'Enterprise',
+    fr: 'Enterprise',
+    de: 'Enterprise',
+    ar: 'مؤسسي'
   }
-  const formatted = Number.isInteger(price) ? String(price) : price.toFixed(2);
+};
+
+const CONTACT_SUPPORT_LABELS: Record<LangCode, string> = {
+  en: 'Contact Support',
+  pt: 'Contactar Suporte',
+  es: 'Contactar Soporte',
+  fr: 'Contacter le Support',
+  de: 'Support kontaktieren',
+  ar: 'التواصل مع الدعم'
+};
+
+const SUBSCRIBE_PLAN_LABELS: Record<LangCode, string> = {
+  en: 'Subscribe Plan',
+  pt: 'Subscrever Plano',
+  es: 'Suscribir Plan',
+  fr: 'Souscrire au Plan',
+  de: 'Plan abonnieren',
+  ar: 'الاشتراك في الباقة'
+};
+
+const CURRENT_PLAN_LABELS: Record<LangCode, string> = {
+  en: 'Current Plan',
+  pt: 'Plano Atual',
+  es: 'Plan Actual',
+  fr: 'Offre Actuelle',
+  de: 'Aktueller Tarif',
+  ar: 'الباقة الحالية'
+};
+
+const CUSTOM_PRICE_LABELS: Record<LangCode, string> = {
+  en: 'Custom',
+  pt: 'Sob consulta',
+  es: 'Personalizado',
+  fr: 'Sur mesure',
+  de: 'Individuell',
+  ar: 'مخصص'
+};
+
+function getPlanTitle(plan: DisplayPlan, lang: LangCode): string {
+  const mapped = PLAN_NAME_TRANSLATIONS[plan.id]?.[lang];
+  return mapped || plan.name;
+}
+
+function formatEurPrice(price: number | 'custom', lang: LangCode): string {
+  if (price === 'custom') {
+    return CUSTOM_PRICE_LABELS[lang] || 'Custom';
+  }
+  const formatted = price.toFixed(2).replace('.', ',');
   return `€${formatted}`;
 }
 
@@ -110,22 +200,29 @@ export default function BusinessSubscriptionPage() {
   const isPt = lang === 'pt';
 
   const plans = useMemo<DisplayPlan[]>(() => {
-    const mappedBase: DisplayPlan[] = BASE_B2B_PLANS.map((plan) => {
+    const mappedBase: DisplayPlan[] = BASE_B2B_PLANS.filter(
+      (plan) => !EXCLUDED_PLAN_IDS.has(String(plan.id).toLowerCase())
+    ).map((plan) => {
       const mappedPrice = EUR_PRICES_BY_PLAN_ID[plan.id];
       const numericPrice = typeof mappedPrice === 'number' ? mappedPrice : plan.price;
       return {
         ...plan,
         price: numericPrice,
-        eurPrice: mappedPrice !== undefined ? mappedPrice : plan.price
+        eurPrice: mappedPrice !== undefined ? mappedPrice : plan.price,
+        hideEmployees: false
       };
     });
 
-    const hasIndividual = mappedBase.some((p) => p.id === 'individual_b2b');
-    if (hasIndividual) {
-      return mappedBase;
+    const hasSolo = mappedBase.some((p) => p.id === 'solo_b2b' || p.id === 'individual_b2b');
+    if (hasSolo) {
+      return mappedBase.map((p) =>
+        p.id === 'solo_b2b' || p.id === 'individual_b2b'
+          ? { ...p, id: 'solo_b2b', name: 'Solo', price: 59.99, eurPrice: 59.99, hideEmployees: true }
+          : p
+      );
     }
 
-    return [INDIVIDUAL_B2B_PLAN, ...mappedBase];
+    return [SOLO_B2B_PLAN, ...mappedBase];
   }, []);
 
   const [activePlanId, setActivePlanId] = useState<string>('starter');
@@ -242,6 +339,7 @@ export default function BusinessSubscriptionPage() {
       }
 
       const amountValue = typeof pendingPlan.eurPrice === 'number' ? pendingPlan.eurPrice : 0;
+      const resolvedPlanName = getPlanTitle(pendingPlan, lang);
 
       const { error: subError } = await supabase.from('company_subscriptions').upsert({
         user_id: userId,
@@ -260,7 +358,7 @@ export default function BusinessSubscriptionPage() {
           account_type: 'company',
           invoice_number: invoiceNumber,
           plan_code: pendingPlan.id,
-          plan_name: pendingPlan.name,
+          plan_name: resolvedPlanName,
           amount: amountValue,
           currency: 'EUR',
           payment_method: paymentMethod,
@@ -379,6 +477,9 @@ export default function BusinessSubscriptionPage() {
       <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-5">
         {plans.map((plan) => {
           const isCurrent = activePlanId === plan.id;
+          const isCustomPlan = plan.eurPrice === 'custom';
+          const displayPlanName = getPlanTitle(plan, lang);
+
           return (
             <div
               key={plan.id}
@@ -391,7 +492,7 @@ export default function BusinessSubscriptionPage() {
               <div>
                 <div className="flex items-center justify-between gap-2 mb-3">
                   <span className="text-xs font-extrabold tracking-widest text-purple-300 uppercase">
-                    {plan.name}
+                    {displayPlanName}
                   </span>
                   {isCurrent && (
                     <span className="px-2.5 py-0.5 rounded-full bg-emerald-950/80 border border-emerald-500/35 text-[10px] font-semibold text-emerald-300">
@@ -402,21 +503,23 @@ export default function BusinessSubscriptionPage() {
 
                 <div className="flex items-baseline gap-1.5 mb-5">
                   <span className="text-3xl font-extrabold text-white">
-                    {formatEurPrice(plan.eurPrice, isPt)}
+                    {formatEurPrice(plan.eurPrice, lang)}
                   </span>
-                  {plan.eurPrice !== 'custom' && (
+                  {!isCustomPlan && (
                     <span className="text-xs text-gray-400">{isPt ? '/mês' : '/month'}</span>
                   )}
                 </div>
 
                 <div className="space-y-2.5 text-xs text-gray-300 border-t border-white/[0.06] pt-4">
-                  <div className="flex items-center gap-2.5">
-                    <Users className="w-4 h-4 text-purple-400 shrink-0" />
-                    <span>
-                      <strong className="text-white">{plan.companySize}</strong>{' '}
-                      {isPt ? 'funcionários' : 'employees'}
-                    </span>
-                  </div>
+                  {!plan.hideEmployees && plan.companySize && (
+                    <div className="flex items-center gap-2.5">
+                      <Users className="w-4 h-4 text-purple-400 shrink-0" />
+                      <span>
+                        <strong className="text-white">{plan.companySize}</strong>{' '}
+                        {isPt ? 'funcionários' : 'employees'}
+                      </span>
+                    </div>
+                  )}
                   <div className="flex items-center gap-2.5">
                     <UserCheck className="w-4 h-4 text-purple-400 shrink-0" />
                     <span>
@@ -441,27 +544,35 @@ export default function BusinessSubscriptionPage() {
                 </div>
               </div>
 
-              <button
-                type="button"
-                disabled={isCurrent}
-                onClick={() => {
-                  resetMethodFields();
-                  setPendingPlan(plan);
-                }}
-                className={`mt-6 w-full py-2.5 rounded-xl text-xs font-bold transition ${
-                  isCurrent
-                    ? 'bg-emerald-500/20 border border-emerald-500/40 text-emerald-300 cursor-default'
-                    : 'bg-[#6d28d9] hover:bg-[#7c3aed] text-white cursor-pointer'
-                }`}
-              >
-                {isCurrent
-                  ? isPt
-                    ? 'Plano Atual'
-                    : 'Current Plan'
-                  : isPt
-                  ? 'Subscrever Plano'
-                  : 'Subscribe Plan'}
-              </button>
+              <div className="mt-6 space-y-2.5">
+                <button
+                  type="button"
+                  disabled={isCurrent}
+                  onClick={() => {
+                    resetMethodFields();
+                    setPendingPlan(plan);
+                  }}
+                  className={`w-full py-2.5 px-4 rounded-xl text-xs font-bold transition ${
+                    isCurrent
+                      ? 'bg-emerald-500/20 border border-emerald-500/40 text-emerald-300 cursor-default'
+                      : 'bg-[#6d28d9] hover:bg-[#7c3aed] text-white cursor-pointer'
+                  }`}
+                >
+                  {isCurrent
+                    ? CURRENT_PLAN_LABELS[lang] || 'Current Plan'
+                    : SUBSCRIBE_PLAN_LABELS[lang] || 'Subscribe Plan'}
+                </button>
+
+                {isCustomPlan && (
+                  <Link
+                    href="/dashboard/business/messages"
+                    className="w-full py-2.5 px-4 rounded-xl text-xs font-bold transition bg-white/5 hover:bg-white/10 border border-purple-500/35 text-purple-200 flex items-center justify-center gap-2"
+                  >
+                    <MessageSquare className="w-3.5 h-3.5 text-purple-400 shrink-0" />
+                    <span>{CONTACT_SUPPORT_LABELS[lang] || 'Contact Support'}</span>
+                  </Link>
+                )}
+              </div>
             </div>
           );
         })}
@@ -494,7 +605,7 @@ export default function BusinessSubscriptionPage() {
               >
                 <div>
                   <p className="font-bold text-white">
-                    {inv.invoice_number} • {inv.plan_name} ({formatEurPrice(Number(inv.amount), isPt)})
+                    {inv.invoice_number} • {inv.plan_name} ({formatEurPrice(Number(inv.amount), lang)})
                   </p>
                   <p className="text-[11px] text-gray-400 mt-0.5">
                     {inv.payment_method} • {inv.payment_status} • {inv.payment_detail_masked || '-'}
@@ -528,7 +639,7 @@ export default function BusinessSubscriptionPage() {
                 <th className="py-3.5 px-4 font-semibold">{isPt ? 'Funcionalidade' : 'Feature'}</th>
                 {plans.map((plan) => (
                   <th key={plan.id} className="py-3.5 px-4 font-bold text-white">
-                    {plan.name} ({formatEurPrice(plan.eurPrice, isPt)})
+                    {getPlanTitle(plan, lang)} ({formatEurPrice(plan.eurPrice, lang)})
                   </th>
                 ))}
               </tr>
@@ -559,8 +670,8 @@ export default function BusinessSubscriptionPage() {
                   {isPt ? 'Finalizar Subscrição' : 'Complete Subscription'}
                 </h3>
                 <p className="text-xs text-gray-400 mt-1">
-                  <strong className="text-purple-300">{pendingPlan.name}</strong> —{' '}
-                  <strong className="text-white">{formatEurPrice(pendingPlan.eurPrice, isPt)}</strong>
+                  <strong className="text-purple-300">{getPlanTitle(pendingPlan, lang)}</strong> —{' '}
+                  <strong className="text-white">{formatEurPrice(pendingPlan.eurPrice, lang)}</strong>
                   {pendingPlan.eurPrice !== 'custom' && (isPt ? '/mês' : '/month')}
                 </p>
               </div>
@@ -661,7 +772,7 @@ export default function BusinessSubscriptionPage() {
                   {isPt
                     ? 'Beneficiário: SkillGap Platform • IBAN/NIB: MZ59 0001 0000 1234 5678 9012 3 • Valor: '
                     : 'Beneficiary: SkillGap Platform • IBAN/NIB: MZ59 0001 0000 1234 5678 9012 3 • Amount: '}
-                  <strong className="text-white">{formatEurPrice(pendingPlan.eurPrice, isPt)}</strong>
+                  <strong className="text-white">{formatEurPrice(pendingPlan.eurPrice, lang)}</strong>
                 </p>
                 <input
                   type="text"
